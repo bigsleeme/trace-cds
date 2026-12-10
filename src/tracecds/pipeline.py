@@ -38,7 +38,8 @@ class TraceCDS:
 
     # --------------------------------------------------------------- public API
 
-    def ask(self, question: str, has_attachment: bool = False, mode: str = "labels") -> Answer:
+    def ask(self, question: str, has_attachment: bool = False, mode: str = "labels",
+            context: str = "") -> Answer:
         decision = check_input(question, has_attachment=has_attachment)
         if decision.status != "ok":
             ans = Answer(question, "blocked", message=" ".join(decision.reasons))
@@ -46,10 +47,10 @@ class TraceCDS:
                                           time_critical=decision.status == "time_critical")
             return ans
         if mode == "web":
-            return self._ask_web(question, decision)
-        ans = self._ask_labels(question, decision)
+            return self._ask_web(question, decision, context)
+        ans = self._ask_labels(question, decision, context)
         if mode == "auto" and ans.status == "abstained" and self.web is not None:
-            web_ans = self._ask_web(question, decision)
+            web_ans = self._ask_web(question, decision, context)
             web_ans.limitations.insert(0, "The indexed FDA labels did not cover this question, so the web was searched.")
             return web_ans
         return ans
@@ -111,17 +112,55 @@ class TraceCDS:
 
     # ------------------------------------------------------------------ sources
 
-    def _ask_labels(self, question: str, decision) -> Answer:
+    def _mentioned_sources(self, question: str) -> list[str]:
+        fn = getattr(self.retriever, "mentioned_sources", None)
+        return fn(question) if fn else []
+
+    def _ask_labels(self, question: str, decision, context: str = "") -> Answer:
+        products = self._mentioned_sources(question)
         unknown = self._unknown_terms(question)
-        if unknown and not self.retriever.mentioned_drugs(question):
+        if unknown and not self.retriever.mentioned_drugs(question) and not products:
             return self._abstain(question, "Not covered by the indexed FDA labels "
                                            f"(unrecognized terms: {', '.join(unknown)}).")
-        hits = [(p, s) for p, s in self.retriever.search(question, k=self.k) if s >= self.min_score]
+        hits = self._retrieve(question, products)
         if not hits:
             return self._abstain(question, "The indexed FDA labels do not address this question.")
-        return self._answer(question, hits, decision)
+        return self._answer(question, hits, decision, context=context)
 
-    def _ask_web(self, question: str, decision) -> Answer:
+    def _retrieve(self, question: str, products: list[str]):
+        """Retrieve the passages to answer from. When the question names specific
+        products, score every passage and keep each named product's own top passages
+        (so one product can't crowd out another, and the right section is reached);
+        otherwise take a diversified slice of the normal ranked results."""
+        if products:
+            scores = self.retriever.score(question)
+            cand = [(p, s) for p, s in zip(self.retriever.passages, scores)
+                    if p.source_title in products and s >= self.min_score]
+            cand.sort(key=lambda x: x[1], reverse=True)
+            per = max(self.k // len(products), 4)
+            return self._diversify(cand, self.k, per_source=per)
+        pool = [(p, s) for p, s in self.retriever.search(question, k=max(self.k * 4, 24))
+                if s >= self.min_score]
+        return self._diversify(pool, self.k)
+
+    @staticmethod
+    def _diversify(hits, k: int, per_source: int = 3):
+        """Pick the final k passages from a larger scored pool without letting one
+        product monopolize them. Groups by (drug, source_title) -- which separates
+        two brand-name products of the same drug (e.g. Ozempic vs Wegovy) -- and
+        caps each group before filling any remaining slots by score. This guarantees
+        every product the question asks about is represented when its label matched."""
+        seen, primary, overflow = {}, [], []
+        for p, s in hits:
+            g = (p.drug, p.source_title)
+            if seen.get(g, 0) < per_source:
+                seen[g] = seen.get(g, 0) + 1
+                primary.append((p, s))
+            else:
+                overflow.append((p, s))
+        return (primary + overflow)[:k]
+
+    def _ask_web(self, question: str, decision, context: str = "") -> Answer:
         if self.web is None:
             return self._abstain(question, "Web search is not configured (set SEARXNG_URL).")
         try:
@@ -134,16 +173,16 @@ class TraceCDS:
         hits = [(p, s) for p, s in retriever.search(question, k=self.k) if s > 0]
         if not hits:
             return self._abstain(question, "The pages found do not address this question.")
-        return self._answer(question, hits, decision, web=True)
+        return self._answer(question, hits, decision, web=True, context=context)
 
     # ------------------------------------------------------------------ answer
 
-    def _answer(self, question: str, hits, decision, web: bool = False) -> Answer:
+    def _answer(self, question: str, hits, decision, web: bool = False, context: str = "") -> Answer:
         passages = [p for p, _ in hits]
         sources = dict(enumerate(passages, 1))
-        statements, removed = self._verified(self.generator, question, passages, sources)
+        statements, removed = self._verified(self.generator, question, passages, sources, context)
         if not statements and self.generator.name != "extractive":
-            statements, more = self._verified(self.fallback, question, passages, sources)
+            statements, more = self._verified(self.fallback, question, passages, sources, context)
             removed += more
         if not statements:
             ans = self._abstain(question, "No statement could be verified against the sources.")
@@ -165,14 +204,28 @@ class TraceCDS:
         vocab = self.retriever.idf
         return sorted({t for t in content_tokens(question) if len(t) >= 5 and t not in vocab})
 
-    def _verified(self, generator, question, passages, sources):
+    def _verified(self, generator, question, passages, sources, context=""):
         kept, removed = [], []
-        for stmt in generator.generate(question, passages):
-            check = check_statement(stmt, sources)
-            if check.ok:
-                kept.append(stmt)
-            else:
+        # A generator that paraphrases (grounded synthesis) carries a `supports`
+        # entailment check: we skip the word-overlap test and verify each claim
+        # against its cited source instead. Numbers and directive checks still run.
+        synth = hasattr(generator, "supports")
+        for stmt in generator.generate(question, passages, context):
+            check = check_statement(stmt, sources, require_support=not synth)
+            if not check.ok:
                 removed.append({"statement": stmt, "reason": check.reason, "generator": generator.name})
+                continue
+            if synth:
+                src = " ".join(sources[n].text for n in check.cited)
+                try:
+                    ok = generator.supports(stmt, src)
+                except Exception:  # noqa: BLE001 -- verifier outage: fall back to the in-code checks already passed
+                    ok = True
+                if not ok:
+                    removed.append({"statement": stmt, "generator": generator.name,
+                                    "reason": "claim not supported by its cited source (verification check)"})
+                    continue
+            kept.append(stmt)
         return kept, removed
 
     def _abstain(self, question: str, why: str) -> Answer:

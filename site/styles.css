@@ -25,6 +25,10 @@ body{
   font-family:var(--sans);font-size:17px;line-height:1.65;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
+/* faint paper grain — warms the whole page, breaks up the flat flat-ness */
+body::before{content:"";position:fixed;inset:0;z-index:999;pointer-events:none;opacity:.028;
+  mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 .wrap{max-width:var(--maxw);margin:0 auto;padding:0 28px}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -44,7 +48,8 @@ section{padding:92px 0}
 .nav-inner{display:flex;align-items:center;justify-content:space-between;height:66px}
 .brand{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:700;font-size:18px;letter-spacing:-.01em}
 .brand:hover{text-decoration:none}
-.brand svg{width:24px;height:24px}
+.brand svg{width:26px;height:26px}
+.brand .mark path{transition:stroke .2s ease}
 .nav-links{display:flex;align-items:center;gap:26px}
 .nav-links a{color:var(--ink-2);font-size:14.5px;font-weight:500}
 .nav-links a:hover{color:var(--accent);text-decoration:none}
@@ -80,6 +85,7 @@ section{padding:92px 0}
 @keyframes drift2{0%,100%{transform:translate(0,0)}50%{transform:translate(30px,-24px)}}
 @media (prefers-reduced-motion:reduce){
   .hero-bg .ecg-line,.hero-bg .b1,.hero-bg .b2{animation:none}
+  .pen-line path{stroke-dashoffset:0;animation:none}
 }
 
 .hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:center}
@@ -87,6 +93,11 @@ section{padding:92px 0}
   color:var(--accent);background:var(--accent-soft);padding:5px 12px;border-radius:100px;margin-bottom:20px}
 .hero h1{font-size:clamp(40px,5.4vw,62px);line-height:1.04;letter-spacing:-.02em}
 .hero h1 em{font-style:italic;color:var(--accent);font-weight:420}
+/* hand-drawn underbar under "check" — draws itself in on load */
+.pen{position:relative;font-style:italic;color:var(--accent);font-weight:420;white-space:nowrap}
+.pen-line{position:absolute;left:-1%;bottom:-.17em;width:102%;height:.46em;overflow:visible}
+.pen-line path{stroke-dasharray:520;stroke-dashoffset:520;animation:penDraw 1s ease .45s forwards}
+@keyframes penDraw{to{stroke-dashoffset:0}}
 .lede{font-size:19px;line-height:1.6;color:var(--ink-2);margin:22px 0 30px;max-width:38ch}
 .cta-row{display:flex;gap:14px;flex-wrap:wrap}
 .trust-row{list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;margin:30px 0 0;padding:0}
@@ -114,6 +125,40 @@ section{padding:92px 0}
 .ac-checks div{font-size:12.5px;color:var(--ink-2);display:flex;align-items:center;gap:9px}
 .pass{font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#fff;background:var(--ok);border-radius:5px;padding:2px 7px}
 
+/* signature trace illustration */
+.trace-anatomy{padding:88px 0;background:
+  radial-gradient(120% 90% at 50% -10%, var(--accent-soft) 0%, transparent 46%),
+  var(--paper)}
+.eyebrow.center{display:block;width:max-content;margin:0 auto 14px}
+.trace-figure{margin:44px auto 0;max-width:1000px;
+  background:var(--alt);border:1px solid var(--line);border-radius:22px;
+  padding:30px clamp(16px,3vw,44px);
+  box-shadow:0 30px 70px -44px rgba(40,26,16,.4)}
+.trace-figure svg{display:block;width:100%;height:auto}
+.trace-figure .t-kick{font:600 12px/1 var(--sans);letter-spacing:.09em;fill:var(--muted)}
+.trace-figure .t-kick.accent{fill:var(--accent)}
+.trace-figure .t-meta{font:500 12px/1 var(--sans);fill:var(--muted)}
+.trace-figure .t-q{font:500 20px/1 var(--serif);fill:var(--ink)}
+.trace-figure .t-a{font:500 15px/1 var(--serif);fill:var(--ink)}
+.trace-figure .t-src{font:500 12.5px/1 var(--sans);fill:var(--ink-2)}
+.trace-figure .t-cite{font:700 12px/1 var(--sans);fill:var(--accent);text-anchor:middle}
+/* draw the trace + panels in on load */
+.trace-figure .trace-link{stroke-dasharray:240;stroke-dashoffset:240;animation:traceDraw 1.3s ease .5s forwards}
+.trace-figure .trace-link-faint{stroke-dasharray:2 7;opacity:0;animation:traceFade .6s ease .35s forwards}
+.trace-figure .tp{opacity:0;transform:translateY(8px);animation:tpRise .6s ease forwards}
+.trace-figure .tp:nth-of-type(1){animation-delay:.05s}
+.trace-figure .tp:nth-of-type(2){animation-delay:.16s}
+.trace-figure .tp:nth-of-type(3){animation-delay:.27s}
+@keyframes traceDraw{to{stroke-dashoffset:0}}
+@keyframes traceFade{to{opacity:1}}
+@keyframes tpRise{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .trace-figure .trace-link{stroke-dashoffset:0;animation:none}
+  .trace-figure .trace-link-faint{opacity:1;animation:none}
+  .trace-figure .tp{opacity:1;transform:none;animation:none}
+  .trace-figure .trace-pulse{display:none}
+}
+
 /* stats */
 .stats{padding:72px 0;background:var(--ink-band);color:#efe7df}
 .stats-kicker{text-align:center;color:#b7ada2;font-size:14px;margin:0 0 36px;letter-spacing:.01em}
@@ -123,6 +168,8 @@ section{padding:92px 0}
 .stat .num .pct{font-size:34px;color:#e4703f}
 .stat.contrast .num{color:#e4a06f}
 .stat .lbl{display:block;margin-top:12px;font-size:13.5px;color:#c4b9ae;line-height:1.5}
+.stat-note{display:block;margin-top:9px;font-family:"Caveat",cursive;font-size:20px;line-height:1;
+  color:#e9ad7b;transform:rotate(-2.5deg)}
 .stats-foot{max-width:720px;margin:40px auto 0;text-align:center;font-size:14.5px;color:#c4b9ae;line-height:1.6}
 .stats-foot a{color:#f0b492;font-weight:600}
 
@@ -159,6 +206,20 @@ section{padding:92px 0}
 .stack-row:last-child{border-bottom:0}
 .stack-row .lic{font-size:12px;color:var(--muted);font-weight:500;text-align:right;white-space:nowrap}
 
+/* maker's note — the human behind it */
+.maker{background:var(--paper);padding:84px 0}
+.maker-inner{display:flex;justify-content:center}
+.maker-card{max-width:760px;margin:0;background:var(--alt);border:1px solid var(--line);
+  border-left:3px solid var(--accent-fill);border-radius:18px;padding:36px 44px;
+  box-shadow:0 22px 54px -36px rgba(40,26,16,.34);transform:rotate(-.45deg)}
+.maker-eyebrow{font-size:12.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--accent);margin:0 0 15px}
+.maker-body{font-family:var(--serif);font-size:20.5px;line-height:1.62;color:var(--ink-2);
+  margin:0;border:0;padding:0;quotes:none}
+.maker-sign{margin-top:24px;display:flex;flex-direction:column;gap:1px}
+.sig{font-family:"Caveat",cursive;font-size:40px;font-weight:600;line-height:1;color:var(--ink)}
+.maker-role{font-size:13.5px;color:var(--muted);font-weight:500}
+
 /* final cta */
 .final{text-align:center;background:var(--alt);border-top:1px solid var(--line)}
 .final h2{font-size:clamp(26px,3.3vw,36px);max-width:20ch;margin:0 auto;letter-spacing:-.015em}
@@ -171,6 +232,8 @@ footer{background:var(--paper);border-top:1px solid var(--line);padding:30px 0}
 .foot-brand svg{width:20px;height:20px;color:var(--ink-2)}
 .foot-links{display:flex;gap:22px}
 .foot-links a{color:var(--ink-2);font-size:13.5px;font-weight:500}
+.foot-made{text-align:center;margin:22px auto 0;font-size:13px;color:var(--muted)}
+.foot-made .sig-sm{font-family:"Caveat",cursive;font-size:21px;color:var(--ink-2);vertical-align:-2px}
 
 /* scroll reveal */
 .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
@@ -186,9 +249,20 @@ footer{background:var(--paper);border-top:1px solid var(--line);padding:30px 0}
   .stat-grid{gap:20px}
   .stat .num{font-size:48px}
 }
+@media (max-width:900px){
+  .maker{padding:60px 0}
+  .maker-card{padding:30px 26px;transform:none}
+  .maker-body{font-size:18.5px}
+}
+@media (max-width:640px){
+  .trace-anatomy{padding:60px 0}
+  .trace-figure{padding:18px 14px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .trace-figure svg{min-width:540px}
+}
 @media (max-width:620px){
   .nav-links a:not(.btn):not(.ghost-link){display:none}
   .flow,.feat-grid,.stat-grid{grid-template-columns:1fr}
   .lede{max-width:none}
   .foot-inner{flex-direction:column;align-items:flex-start;gap:14px}
+  .foot-made{text-align:left}
 }

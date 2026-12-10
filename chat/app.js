@@ -6,13 +6,155 @@ const messagesEl = $("messages");
 const threadEl = $("thread");
 const inputEl = $("input");
 const sendBtn = $("send");
+const historyEl = $("history");
+const clearHistBtn = $("clear-hist");
+
+const STORE_KEY = "tracecds.history.v1";
+const MAX_CONVERSATIONS = 40;
 
 const state = {
   answerMode: null,
   sourceMode: null,
-  history: [],      // prior user questions (for follow-up rewriting)
+  // Full conversation, source of truth for rendering + persistence.
+  // user:      {role:"user", text}
+  // assistant: {role:"assistant", text, html}
+  messages: [],
+  activeId: null,
   busy: false,
 };
+
+// -------------------------------------------------------------- local storage
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return { conversations: [], activeId: null };
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.conversations)) return { conversations: [], activeId: null };
+    return { conversations: s.conversations, activeId: s.activeId || null };
+  } catch (e) {
+    return { conversations: [], activeId: null };
+  }
+}
+function saveStore(store) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  } catch (e) {
+    // storage full or unavailable (private mode) — history just won't persist
+  }
+}
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function convTitle(messages) {
+  const first = messages.find((m) => m.role === "user");
+  let t = (first && first.text ? first.text : "New question").replace(/\s+/g, " ").trim();
+  if (t.length > 48) t = t.slice(0, 47).trimEnd() + "…";
+  return t;
+}
+
+function persistCurrent() {
+  if (!state.messages.length) return;
+  const store = loadStore();
+  let conv = store.conversations.find((c) => c.id === state.activeId);
+  if (!conv) {
+    conv = { id: state.activeId || genId(), createdAt: Date.now() };
+    state.activeId = conv.id;
+    store.conversations.push(conv);
+  }
+  conv.messages = state.messages;
+  conv.answerMode = state.answerMode;
+  conv.sourceMode = state.sourceMode;
+  conv.title = convTitle(state.messages);
+  conv.updatedAt = Date.now();
+  store.activeId = state.activeId;
+  store.conversations.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (store.conversations.length > MAX_CONVERSATIONS) {
+    store.conversations.length = MAX_CONVERSATIONS;
+  }
+  saveStore(store);
+  renderHistoryList();
+}
+
+function renderHistoryList() {
+  if (!historyEl) return; // history UI absent (e.g. stale cached HTML) — skip gracefully
+  const store = loadStore();
+  const convs = store.conversations
+    .filter((c) => c.messages && c.messages.length)
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  historyEl.innerHTML = "";
+  if (clearHistBtn) clearHistBtn.hidden = convs.length === 0;
+
+  convs.forEach((c) => {
+    const item = document.createElement("div");
+    item.className = "hist-item" + (c.id === state.activeId ? " active" : "");
+
+    const open = document.createElement("button");
+    open.className = "hist-open";
+    open.type = "button";
+    open.textContent = c.title || "Untitled";
+    open.title = c.title || "";
+    open.onclick = () => loadConversation(c.id);
+
+    const del = document.createElement("button");
+    del.className = "hist-del";
+    del.type = "button";
+    del.setAttribute("aria-label", "Delete conversation");
+    del.title = "Delete";
+    del.textContent = "×";
+    del.onclick = (e) => { e.stopPropagation(); deleteConversation(c.id); };
+
+    item.appendChild(open);
+    item.appendChild(del);
+    historyEl.appendChild(item);
+  });
+}
+
+function loadConversation(id) {
+  if (state.busy) return;
+  const store = loadStore();
+  const conv = store.conversations.find((c) => c.id === id);
+  if (!conv) return;
+
+  messagesEl.innerHTML = "";
+  state.messages = (conv.messages || []).map((m) => ({ ...m }));
+  state.activeId = conv.id;
+  if (conv.answerMode) { state.answerMode = conv.answerMode; selectSeg($("answer-modes"), conv.answerMode); }
+  if (conv.sourceMode) { state.sourceMode = conv.sourceMode; selectSeg($("source-modes"), conv.sourceMode); }
+
+  state.messages.forEach((m) => {
+    if (m.role === "user") addUserMessage(m.text);
+    else addBotMessage(m.html || `<p>${escapeHtml(m.text || "")}</p>`);
+  });
+
+  app.classList.toggle("empty", state.messages.length === 0);
+  store.activeId = conv.id;
+  saveStore(store);
+  renderHistoryList();
+  if (window.matchMedia("(max-width:820px)").matches) app.classList.add("collapsed");
+  updateSend();
+  scrollToBottom();
+}
+
+function deleteConversation(id) {
+  if (state.busy) return;
+  const store = loadStore();
+  store.conversations = store.conversations.filter((c) => c.id !== id);
+  if (store.activeId === id) store.activeId = null;
+  saveStore(store);
+  if (state.activeId === id) {
+    startNewConversation();
+  } else {
+    renderHistoryList();
+  }
+}
+
+function clearAllHistory() {
+  if (state.busy) return;
+  if (!window.confirm("Clear all saved conversations on this device? This cannot be undone.")) return;
+  saveStore({ conversations: [], activeId: null });
+  startNewConversation();
+}
 
 // -------------------------------------------------------------- boot
 async function boot() {
@@ -47,6 +189,14 @@ async function boot() {
   if (["localhost", "127.0.0.1"].includes(location.hostname)) {
     $("home-link").href = "http://localhost:8008";
   }
+
+  // Restore the most recent conversation so users continue where they stopped.
+  renderHistoryList();
+  const store = loadStore();
+  const active = store.conversations.find((c) => c.id === store.activeId);
+  if (active && active.messages && active.messages.length) {
+    loadConversation(active.id);
+  }
 }
 
 function buildSeg(container, options, selected, onChange) {
@@ -54,6 +204,7 @@ function buildSeg(container, options, selected, onChange) {
   options.forEach((opt) => {
     const b = document.createElement("button");
     b.className = "seg-opt" + (opt === selected ? " on" : "");
+    b.dataset.value = opt;
     b.innerHTML = `<span class="rad"></span><span>${escapeHtml(opt)}</span>`;
     b.onclick = () => {
       [...container.children].forEach((c) => c.classList.remove("on"));
@@ -64,12 +215,25 @@ function buildSeg(container, options, selected, onChange) {
   });
 }
 
+function selectSeg(container, value) {
+  if (!container) return;
+  [...container.children].forEach((c) => c.classList.toggle("on", c.dataset.value === value));
+}
+
 // -------------------------------------------------------------- send flow
 async function submit(text) {
   text = (text || "").trim();
   if (!text || state.busy) return;
   app.classList.remove("empty");
+
+  // Prior turns (everything before this question) thread the conversation.
+  const priorTurns = state.messages
+    .filter((m) => m.text)
+    .map((m) => ({ role: m.role, content: m.text }));
+  const priorHistory = state.messages.filter((m) => m.role === "user").map((m) => m.text);
+
   addUserMessage(text);
+  state.messages.push({ role: "user", text });
   inputEl.value = "";
   autoGrow();
   setBusy(true);
@@ -85,7 +249,8 @@ async function submit(text) {
         question: text,
         answer_mode: state.answerMode,
         source_mode: state.sourceMode,
-        history: state.history,
+        history: priorHistory,
+        turns: priorTurns,
       }),
     });
     data = await res.json();
@@ -94,8 +259,10 @@ async function submit(text) {
   }
 
   thinking.remove();
-  addBotMessage(data.html || '<p class="muted">No response.</p>');
-  state.history.push(text);
+  const html = data.html || '<p class="muted">No response.</p>';
+  addBotMessage(html);
+  state.messages.push({ role: "assistant", text: data.text || "", html });
+  persistCurrent();
   setBusy(false);
   scrollToBottom();
 }
@@ -147,17 +314,24 @@ function autoGrow() {
 function scrollToBottom() {
   requestAnimationFrame(() => { threadEl.scrollTop = threadEl.scrollHeight; });
 }
-function newChat() {
+function startNewConversation() {
+  if (state.busy) return;
   messagesEl.innerHTML = "";
-  state.history = [];
+  state.messages = [];
+  state.activeId = null;
   app.classList.add("empty");
   inputEl.value = "";
   autoGrow();
   updateSend();
+  const store = loadStore();
+  store.activeId = null;
+  saveStore(store);
+  renderHistoryList();
+  if (window.matchMedia("(max-width:820px)").matches) app.classList.add("collapsed");
   inputEl.focus();
 }
 function escapeHtml(s) {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
 // -------------------------------------------------------------- events
@@ -166,7 +340,8 @@ inputEl.addEventListener("input", () => { autoGrow(); updateSend(); });
 inputEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(inputEl.value); }
 });
-$("new-chat").addEventListener("click", newChat);
+$("new-chat").addEventListener("click", startNewConversation);
+if (clearHistBtn) clearHistBtn.addEventListener("click", clearAllHistory);
 $("toggle").addEventListener("click", () => app.classList.toggle("collapsed"));
 $("scrim").addEventListener("click", () => app.classList.add("collapsed"));
 

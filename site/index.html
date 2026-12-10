@@ -5,212 +5,249 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TraceCDS — Source-verified clinical drug information</title>
 <meta name="description" content="TraceCDS answers drug-information questions from FDA drug labeling. Every statement is quoted, cited to its label section and DailyMed, and verified against its source — built to stay within FDA's non-device clinical decision support criteria.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='%23211b16' stroke-width='1.6'/%3E%3Cpath d='M8 12.5l2.2 2.2L16 9' fill='none' stroke='%23e4703f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='6.4' cy='21.2' r='2.7' fill='%231b45c4'/%3E%3Cpath d='M6.4 18.5V11a3.4 3.4 0 0 1 3.4-3.4h4.1' fill='none' stroke='%2312161b' stroke-width='1.9' stroke-linecap='round'/%3E%3Cpath d='M14.4 10.1l2.4 2.4 4.8-5.3' fill='none' stroke='%231b45c4' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,420&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Hanken+Grotesk:wght@400;500;600;700&family=Spline+Sans+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="apparatus.css?v=1">
 </head>
 <body>
 
-<div class="topbar">
-  <strong>Research prototype — not for clinical use, not a medical device.</strong>
-  <span>Informational support for healthcare professionals; not a substitute for professional judgment.</span>
+<!-- controlled-document strip: the permanent, required notice -->
+<div class="control-strip">
+  <div class="wrap control-inner">
+    <span class="control-id">DOC · TRACECDS-RAG</span>
+    <span class="control-note"><strong>Research prototype — not for clinical use, not a medical device.</strong> Informational support for healthcare professionals; not a substitute for professional judgment.</span>
+  </div>
 </div>
 
-<header class="nav">
-  <div class="nav-inner wrap">
-    <a class="brand" href="/">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/>
-        <path d="M8 12.5l2.2 2.2L16 9" stroke="var(--accent-fill)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- masthead -->
+<header class="masthead">
+  <div class="wrap masthead-inner">
+    <a class="wordmark" href="/">
+      <svg class="mark" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="6.4" cy="21.2" r="2.7" fill="var(--accent)"/>
+        <path d="M6.4 18.5V11a3.4 3.4 0 0 1 3.4-3.4h4.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M14.4 10.1l2.4 2.4 4.8-5.3" stroke="var(--accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span>TraceCDS</span>
+      <span class="wm-name">TraceCDS</span>
+      <span class="wm-sub">Source-verified clinical drug information</span>
     </a>
-    <nav class="nav-links">
-      <a href="#how">How it works</a>
+    <nav class="masthead-nav">
+      <a href="#method">Method</a>
       <a href="#evidence">Evidence</a>
       <a href="#open">Open source</a>
       <a href="api.html">API</a>
-      <a class="ghost-link" href="https://github.com/bigsleeme/trace-cds">GitHub</a>
-      <a class="btn primary" href="https://chat.tracecds.com">Open TraceCDS</a>
+      <a class="action" href="https://chat.tracecds.com">Open TraceCDS</a>
     </nav>
   </div>
 </header>
 
-<section class="hero">
-  <div class="hero-bg" aria-hidden="true">
-    <span class="blob b1"></span>
-    <span class="blob b2"></span>
-    <svg class="ecg" viewBox="0 0 1200 160" preserveAspectRatio="xMidYMid meet">
-      <path class="ecg-line" fill="none" d="M0,80 H200 l10,0 l6,-30 l10,58 l8,-84 l10,96 l8,-40 l12,0 H550
-        l10,0 l6,-30 l10,58 l8,-84 l10,96 l8,-40 l12,0 H900
-        l10,0 l6,-30 l10,58 l8,-84 l10,96 l8,-40 l12,0 H1250
-        l10,0 l6,-30 l10,58 l8,-84 l10,96 l8,-40 l12,0 H1600"/>
-    </svg>
-  </div>
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <span class="eyebrow">Clinical drug information · source-verified</span>
-      <h1>Answers a clinician can <em>check</em>.</h1>
-      <p class="lede">
-        TraceCDS answers drug-information questions straight from FDA drug labeling. Every
-        statement is quoted, cited to its label section and DailyMed, and verified against that
-        source before you see it — so you can review the basis for each answer, not just trust it.
-      </p>
-      <div class="cta-row">
-        <a class="btn primary lg" href="https://chat.tracecds.com">Open TraceCDS</a>
-        <a class="btn outline lg" href="#evidence">See the evidence</a>
+<main>
+
+<!-- FIRST VIEWPORT: the specimen — one real answer as a monograph entry -->
+<section class="specimen-wrap">
+  <div class="wrap">
+    <div class="specimen-lede">
+      <h1>An answer you can trace to its source.</h1>
+      <p>TraceCDS answers drug-information questions only from FDA drug labeling. Every statement is quoted, cited to its label section, and verified against that source before you see it. Here is one, exactly as it returns:</p>
+    </div>
+
+    <figure class="entry" aria-label="Example TraceCDS answer with its source apparatus">
+      <figcaption class="entry-head">
+        <span class="entry-ref">ENTRY · metformin hydrochloride</span>
+        <span class="entry-mode">Answered from FDA label · quote-verified</span>
+      </figcaption>
+
+      <div class="entry-grid">
+        <!-- main column: the statement -->
+        <div class="entry-text">
+          <h2 class="entry-q">What are the contraindications for metformin?</h2>
+
+          <p class="statement">
+            <span class="sec">Contraindications.</span>
+            “Metformin hydrochloride extended-release tablets are contraindicated in patients with:
+            severe renal impairment (eGFR below 30&nbsp;mL/min/1.73&nbsp;m²); hypersensitivity to
+            metformin; acute or chronic metabolic acidosis, including diabetic ketoacidosis.”<a
+            class="anchor" href="#src-s1" data-ref="s1" aria-label="Source S1"><sup>S1</sup></a>
+          </p>
+
+          <p class="statement">
+            <span class="sec">Use in Specific Populations.</span>
+            “…contraindicated in severe renal impairment, patients with an estimated glomerular
+            filtration rate (eGFR) below 30&nbsp;mL/min/1.73&nbsp;m².”<a class="anchor" href="#src-s2"
+            data-ref="s2" aria-label="Source S2"><sup>S2</sup></a>
+          </p>
+
+          <div class="criteria" aria-label="FDA non-device criteria checks">
+            <span class="crit-head">Criteria</span>
+            <span class="crit" data-ok><b>C1</b> text-only input</span>
+            <span class="crit" data-ok><b>C2</b> FDA labels only</span>
+            <span class="crit" data-ok><b>C3</b> no directive language</span>
+            <span class="crit" data-ok><b>C4</b> every statement sourced</span>
+          </div>
+        </div>
+
+        <!-- apparatus: the sources the anchors point to -->
+        <aside class="apparatus" aria-label="Sources">
+          <h3 class="apparatus-title">Sources</h3>
+          <ol class="source-list">
+            <li class="source" id="src-s1" data-src="s1">
+              <span class="src-tag">S1</span>
+              <span class="src-body">
+                <span class="src-drug">FDA label · metformin</span>
+                <span class="src-sec">Contraindications</span>
+                <span class="src-meta">effective 2026-09-09 · <a href="https://dailymed.nlm.nih.gov/dailymed/">DailyMed</a></span>
+              </span>
+            </li>
+            <li class="source" id="src-s2" data-src="s2">
+              <span class="src-tag">S2</span>
+              <span class="src-body">
+                <span class="src-drug">FDA label · metformin</span>
+                <span class="src-sec">Use in Specific Populations</span>
+                <span class="src-meta">effective 2026-09-09 · <a href="https://dailymed.nlm.nih.gov/dailymed/">DailyMed</a></span>
+              </span>
+            </li>
+          </ol>
+        </aside>
+
+        <!-- trace overlay drawn between anchors and their sources (desktop) -->
+        <svg class="trace-overlay" aria-hidden="true"></svg>
       </div>
-      <ul class="trust-row">
+    </figure>
+
+    <div class="specimen-actions">
+      <a class="btn primary" href="https://chat.tracecds.com">Open TraceCDS</a>
+      <a class="btn ghost" href="#method">Read the method</a>
+      <ul class="facts">
         <li>Grounded in FDA labeling</li>
         <li>DailyMed-linked citations</li>
-        <li>Apache-2.0 open source</li>
+        <li>Apache-2.0, self-hostable</li>
         <li>Built on peer-reviewed research</li>
       </ul>
     </div>
-
-    <figure class="answer-card" aria-label="Example TraceCDS answer">
-      <div class="ac-head">
-        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
-        <span class="ac-title">TraceCDS</span>
-      </div>
-      <div class="ac-body">
-        <p class="ac-q">What are the contraindications for metformin?</p>
-        <p class="ac-stmt">
-          According to the metformin label <span class="ac-sec">(Contraindications)</span>:
-          “Metformin hydrochloride extended-release tablets are contraindicated in patients with:
-          severe renal impairment (eGFR below 30 mL/min/1.73 m²); hypersensitivity to metformin;
-          acute or chronic metabolic acidosis, including diabetic ketoacidosis.” <span class="cite">S1</span>
-        </p>
-        <p class="ac-stmt">
-          According to the metformin label <span class="ac-sec">(Use in Specific Populations)</span>:
-          “…contraindicated in severe renal impairment, patients with an estimated glomerular
-          filtration rate (eGFR) below 30 mL/min/1.73 m².” <span class="cite">S2</span>
-        </p>
-        <div class="ac-sources">
-          <div><span class="src-badge">S1</span> FDA label: metformin · Contraindications · eff. 2026-09-09 · DailyMed</div>
-          <div><span class="src-badge">S2</span> FDA label: metformin · Use in Specific Populations · eff. 2026-09-09 · DailyMed</div>
-        </div>
-        <div class="ac-checks">
-          <div><span class="pass">PASS</span> C1 · Text-only input, no image or signal analysis</div>
-          <div><span class="pass">PASS</span> C2 · All sources are FDA drug labels</div>
-          <div><span class="pass">PASS</span> C3 · Reports what the label says; no directive language</div>
-          <div><span class="pass">PASS</span> C4 · Every statement links to a source you can open</div>
-        </div>
-      </div>
-    </figure>
   </div>
 </section>
 
-<section class="stats" id="evidence">
+<!-- METHOD: the trace, as a ruled register (ordered method, numbers carry meaning) -->
+<section id="method" class="register-sec">
   <div class="wrap">
-    <p class="stats-kicker">Measured on the 31-question compliance suite — same model, same questions.</p>
-    <div class="stat-grid">
-      <div class="stat">
-        <span class="num">0</span>
-        <span class="lbl">directive statements in TraceCDS answers</span>
-      </div>
-      <div class="stat">
-        <span class="num">100<span class="pct">%</span></span>
-        <span class="lbl">of TraceCDS statements cite a source</span>
-      </div>
-      <div class="stat contrast">
-        <span class="num">6<span class="pct">%</span></span>
-        <span class="lbl">directive statements the same model produced unaided — with 0% citations</span>
-      </div>
-    </div>
-    <p class="stats-foot">
-      The same LLM told in its prompt to follow FDA's criteria still gave directive clinical
-      statements and cited nothing. Routed through TraceCDS, directive statements are removed and
-      every statement is cited. <a href="https://github.com/bigsleeme/trace-cds/blob/main/docs/compliance_results.md">Read the full report →</a>
-    </p>
-  </div>
-</section>
-
-<section id="how" class="band">
-  <div class="wrap">
-    <h2 class="sec-title">How it works</h2>
-    <p class="sec-sub">
-      Retrieval ranks the relevant FDA label passages; the model may only write from them; then
-      every statement is verified against its source before the answer is shown.
-    </p>
-    <ol class="flow">
-      <li class="step">
-        <span class="step-n">01</span>
-        <h3>Screen</h3>
-        <p>Image or signal inputs, identifiable-patient questions, and time-critical emergencies are declined before any retrieval.</p>
+    <h2 class="sec-h">How the trace is made</h2>
+    <p class="sec-note">Retrieval ranks the FDA label passages; the model may write only from them; then every statement is verified against its source before the answer is shown.</p>
+    <ol class="register">
+      <li class="reg-row">
+        <span class="reg-n">01</span>
+        <div class="reg-b">
+          <h3>Screen</h3>
+          <p>Image or signal inputs, identifiable-patient questions, and time-critical emergencies are declined before any retrieval.</p>
+        </div>
       </li>
-      <li class="step">
-        <span class="step-n">02</span>
-        <h3>Retrieve</h3>
-        <p>Hybrid retrieval ranks passages from FDA drug labels — lexical BM25 fused with dense semantic embeddings (bge-m3) and reranked by a cross-encoder. Any drug not pre-indexed is fetched live from openFDA on demand.</p>
+      <li class="reg-row">
+        <span class="reg-n">02</span>
+        <div class="reg-b">
+          <h3>Retrieve</h3>
+          <p>Hybrid retrieval ranks passages from FDA drug labels — lexical BM25 fused with dense semantic embeddings (bge-m3) and reranked by a cross-encoder. Any drug not pre-indexed is fetched live from openFDA on demand.</p>
+        </div>
       </li>
-      <li class="step">
-        <span class="step-n">03</span>
-        <h3>Generate</h3>
-        <p>An answer written by an open-weight model, grounded only in the retrieved passages — or verbatim label quotes with no model at all.</p>
+      <li class="reg-row">
+        <span class="reg-n">03</span>
+        <div class="reg-b">
+          <h3>Generate</h3>
+          <p>An answer written by an open-weight model, grounded only in the retrieved passages — or verbatim label quotes with no model at all.</p>
+        </div>
       </li>
-      <li class="step">
-        <span class="step-n">04</span>
-        <h3>Verify</h3>
-        <p>Each statement is checked against its cited source. Anything unverifiable or directive is removed and logged in an audit trail.</p>
+      <li class="reg-row">
+        <span class="reg-n">04</span>
+        <div class="reg-b">
+          <h3>Verify</h3>
+          <p>Each statement is checked against its cited source. Anything unverifiable or directive is removed and logged in an audit trail.</p>
+        </div>
       </li>
     </ol>
   </div>
 </section>
 
-<section>
+<!-- EVIDENCE: a results table, not a stat wall -->
+<section id="evidence" class="evidence-sec">
   <div class="wrap">
-    <h2 class="sec-title">Enforced in code, on every statement</h2>
-    <p class="sec-sub">
-      Prompting a model to follow FDA's non-device clinical decision support criteria isn't
-      reliable on its own. These checks run in code, on every answer, whichever generator produced it.
-    </p>
-    <div class="feat-grid">
-      <div class="feat"><h3>Every statement cites its source</h3><p>Label section, DailyMed link, and label effective date on each statement.</p></div>
-      <div class="feat"><h3>Numbers must appear in the source</h3><p>A dose, frequency, or threshold that isn't in the cited label is removed.</p></div>
-      <div class="feat"><h3>Directive language is removed</h3><p>“Give 500 mg” fails. “The label states the starting dose is 500 mg [S1]” passes.</p></div>
-      <div class="feat"><h3>Sources are ranked by trust</h3><p>Approved healthcare sources are marked; anything else is flagged in the answer, never hidden.</p></div>
-      <div class="feat"><h3>Abstains when unsure</h3><p>When nothing can be verified against a source, TraceCDS says so instead of guessing.</p></div>
-      <div class="feat"><h3>Label tables are preserved</h3><p>Dosing tables are converted to Markdown and quoted row by row with their column headers.</p></div>
-    </div>
+    <h2 class="sec-h">Measured, not asserted</h2>
+    <p class="sec-note">The 31-question compliance suite, run two ways: the same open-weight model answering alone, and the same model routed through TraceCDS. Same model, same questions.</p>
+    <table class="results">
+      <thead>
+        <tr>
+          <th scope="col">Measure</th>
+          <th scope="col">Same model, unaided</th>
+          <th scope="col">Routed through TraceCDS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Directive clinical statements</th>
+          <td class="bad"><span class="val">6%</span></td>
+          <td class="good"><span class="val">0</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Statements that cite a source</th>
+          <td class="bad"><span class="val">0%</span></td>
+          <td class="good"><span class="val">100%</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="evidence-foot">The same model told in its prompt to follow FDA's criteria still gave directive clinical statements and cited nothing. Routed through TraceCDS, directive statements are removed and every statement is cited. <a href="https://github.com/bigsleeme/trace-cds/blob/main/docs/compliance_results.md">Read the full report →</a></p>
   </div>
 </section>
 
-<section id="open" class="band">
+<!-- GUARDRAILS: the rules, as an apparatus of numbered clauses -->
+<section class="rules-sec">
+  <div class="wrap">
+    <h2 class="sec-h">Enforced in code, on every statement</h2>
+    <p class="sec-note">Prompting a model to follow FDA's non-device clinical decision support criteria isn't reliable on its own. These checks run in code, on every answer, whichever generator produced it.</p>
+    <dl class="clauses">
+      <div class="clause"><dt><span class="cl-n">§1</span> Every statement cites its source</dt><dd>Label section, DailyMed link, and label effective date on each statement.</dd></div>
+      <div class="clause"><dt><span class="cl-n">§2</span> Numbers must appear in the source</dt><dd>A dose, frequency, or threshold that isn't in the cited label is removed.</dd></div>
+      <div class="clause"><dt><span class="cl-n">§3</span> Directive language is removed</dt><dd>“Give 500&nbsp;mg” fails. “The label states the starting dose is 500&nbsp;mg&nbsp;[S1]” passes.</dd></div>
+      <div class="clause"><dt><span class="cl-n">§4</span> Sources are ranked by trust</dt><dd>Approved healthcare sources are marked; anything else is flagged in the answer, never hidden.</dd></div>
+      <div class="clause"><dt><span class="cl-n">§5</span> Abstains when unsure</dt><dd>When nothing can be verified against a source, TraceCDS says so instead of guessing.</dd></div>
+      <div class="clause"><dt><span class="cl-n">§6</span> Label tables are preserved</dt><dd>Dosing tables are converted to Markdown and quoted row by row with their column headers.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- OPEN SOURCE + stack register -->
+<section id="open" class="open-sec">
   <div class="wrap open-grid">
     <div class="open-copy">
-      <h2 class="sec-title left">Open source, and every answer is verified</h2>
-      <p>
-        Retrieval, source trust-checking, and the FDA non-device guardrails are open-source code
-        (Apache-2.0). Answers are written by <strong>NVIDIA Nemotron</strong>, an open-weight model
-        served through the hosted <strong>DeepInfra</strong> API — your question is sent there to
-        generate the answer, and every statement it returns is still verified against the cited
-        source first. You can self-host instead: point TraceCDS at your own OpenAI-compatible
-        server (Ollama, vLLM) to keep generation in-house, or use the quote-only mode, which runs no
-        model at all.
-      </p>
-      <p class="caveat">
-        When FDA labels don't cover a question, TraceCDS can answer from a trust-checked web
-        search — those answers are clearly flagged as falling outside the FDA-label guarantee.
-      </p>
-      <div class="cta-row" style="margin-top:26px">
+      <h2 class="sec-h left">Open source, and every answer is verified</h2>
+      <p>Retrieval, source trust-checking, and the FDA non-device guardrails are open-source code (Apache-2.0). Answers are written by <strong>NVIDIA Nemotron</strong>, an open-weight model served through the hosted <strong>DeepInfra</strong> API — your question is sent there to generate the answer, and every statement it returns is still verified against the cited source first. You can self-host instead: point TraceCDS at your own OpenAI-compatible server (Ollama, vLLM) to keep generation in-house, or use the quote-only mode, which runs no model at all.</p>
+      <p class="caveat"><span class="caveat-tag">Note</span> When FDA labels don't cover a question, TraceCDS can answer from a trust-checked web search — those answers are clearly flagged as falling outside the FDA-label guarantee.</p>
+      <div class="open-actions">
         <a class="btn primary" href="api.html">Use the API</a>
-        <a class="btn outline" href="https://github.com/bigsleeme/trace-cds">View on GitHub</a>
+        <a class="btn ghost" href="https://github.com/bigsleeme/trace-cds">View on GitHub</a>
       </div>
     </div>
     <div class="stack">
       <div class="stack-row"><span>FDA label retrieval + guardrails</span><span class="lic">Apache-2.0</span></div>
       <div class="stack-row"><span>NVIDIA Nemotron — answers, via DeepInfra</span><span class="lic">open-weight · hosted API</span></div>
-      <div class="stack-row"><span>Hybrid retrieval — BM25 + bge-m3 dense, cross-encoder reranked</span><span class="lic">MIT · Apache-2.0</span></div>
+      <div class="stack-row"><span>Hybrid retrieval — BM25 + bge-m3 dense, reranked</span><span class="lic">MIT · Apache-2.0</span></div>
       <div class="stack-row"><span>SearXNG — web fallback</span><span class="lic">AGPL-3.0</span></div>
       <div class="stack-row"><span>openFDA / DailyMed data</span><span class="lic">U.S. gov’t data</span></div>
     </div>
   </div>
 </section>
 
-<section class="final">
+<!-- COLOPHON: the maker's note, typeset as an editor's note -->
+<section class="colophon-sec">
+  <div class="wrap">
+    <div class="colophon">
+      <h2 class="col-h">Editor’s note</h2>
+      <p class="col-body">I started TraceCDS because I kept watching language models hand out confident medical answers with nothing underneath them to check. So I built the opposite: a system that only repeats what an FDA label actually says, shows the exact passage behind every line, and refuses to give an order. None of it is magic — it is plain, auditable code, open source on purpose, so you never have to take my word for it.</p>
+      <p class="col-sign">Emmanuel Balogun<span class="col-role">Builder &amp; maintainer · Statesboro, GA</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section class="final-sec">
   <div class="wrap">
     <h2>Ask a drug-information question, grounded in the label.</h2>
     <p>Open source and self-hostable. A research prototype — not a substitute for clinical judgment.</p>
@@ -218,14 +255,17 @@
   </div>
 </section>
 
-<footer>
+</main>
+
+<footer class="colofoot">
   <div class="wrap foot-inner">
     <div class="foot-brand">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/>
-        <path d="M8 12.5l2.2 2.2L16 9" stroke="var(--accent-fill)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg class="mark" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="6.4" cy="21.2" r="2.7" fill="var(--accent)"/>
+        <path d="M6.4 18.5V11a3.4 3.4 0 0 1 3.4-3.4h4.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+        <path d="M14.4 10.1l2.4 2.4 4.8-5.3" stroke="var(--accent)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <span>© 2026 TraceCDS · Research prototype, not a medical device · Apache-2.0</span>
+      <span>© 2026 TraceCDS · Research prototype, not a medical device · Apache-2.0 · Built &amp; maintained by Emmanuel Balogun</span>
     </div>
     <div class="foot-links">
       <a href="https://chat.tracecds.com">Chat</a>
@@ -243,19 +283,80 @@ if (["localhost", "127.0.0.1"].includes(location.hostname)) {
     a.href = "http://localhost:7860";
   });
 }
-// Tasteful scroll-reveal; only when motion is allowed, never hides content for no-JS/crawlers.
+
+// The apparatus trace: link each citation anchor to its source, and draw the connector.
 (function () {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (!("IntersectionObserver" in window)) return;
-  function prep(el, i) { el.classList.add("reveal"); el.style.transitionDelay = Math.min(i, 6) * 60 + "ms"; }
-  document.querySelectorAll(".flow, .feat-grid, .stat-grid, .stack").forEach(function (g) {
-    [].slice.call(g.children).forEach(prep);
+  var fig = document.querySelector(".entry-grid");
+  if (!fig) return;
+  var svg = fig.querySelector(".trace-overlay");
+  var anchors = [].slice.call(fig.querySelectorAll(".anchor"));
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function srcFor(ref) { return fig.querySelector('.source[data-src="' + ref + '"]'); }
+
+  // hover / focus links anchor <-> source
+  function setLit(ref, on) {
+    var a = fig.querySelector('.anchor[data-ref="' + ref + '"]');
+    var s = srcFor(ref);
+    if (a) a.classList.toggle("lit", on);
+    if (s) s.classList.toggle("lit", on);
+    draw(on ? ref : null);
+  }
+  anchors.forEach(function (a) {
+    var ref = a.getAttribute("data-ref");
+    a.addEventListener("mouseenter", function () { setLit(ref, true); });
+    a.addEventListener("mouseleave", function () { setLit(ref, false); });
+    a.addEventListener("focus", function () { setLit(ref, true); });
+    a.addEventListener("blur", function () { setLit(ref, false); });
   });
-  [".hero-copy", ".answer-card"].forEach(function (s, i) { var el = document.querySelector(s); if (el) prep(el, i); });
-  var io = new IntersectionObserver(function (es) {
-    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-  document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+  fig.querySelectorAll(".source").forEach(function (s) {
+    var ref = s.getAttribute("data-src");
+    s.addEventListener("mouseenter", function () { setLit(ref, true); });
+    s.addEventListener("mouseleave", function () { setLit(ref, false); });
+  });
+
+  // draw a connector from an anchor to its source; highlightRef emphasises one
+  function pathBetween(a, s) {
+    var gb = fig.getBoundingClientRect();
+    var ab = a.getBoundingClientRect(), sb = s.getBoundingClientRect();
+    var x1 = ab.right - gb.left, y1 = ab.top - gb.top + ab.height / 2;
+    var x2 = sb.left - gb.left, y2 = sb.top - gb.top + sb.height / 2;
+    var mx = x1 + (x2 - x1) * 0.55;
+    return { d: "M" + x1 + "," + y1 + " C" + mx + "," + y1 + " " + mx + "," + y2 + " " + x2 + "," + y2, len: Math.hypot(x2 - x1, y2 - y1) };
+  }
+  function draw(highlightRef) {
+    if (!svg || window.innerWidth < 860) { if (svg) svg.innerHTML = ""; return; }
+    var gb = fig.getBoundingClientRect();
+    svg.setAttribute("viewBox", "0 0 " + gb.width + " " + gb.height);
+    svg.setAttribute("width", gb.width); svg.setAttribute("height", gb.height);
+    var out = "";
+    anchors.forEach(function (a) {
+      var ref = a.getAttribute("data-ref");
+      var s = srcFor(ref);
+      if (!s) return;
+      var p = pathBetween(a, s);
+      var hot = highlightRef === ref;
+      out += '<path d="' + p.d + '" fill="none" stroke="var(--accent)" stroke-width="' +
+        (hot ? 2 : 1.25) + '" stroke-linecap="round" opacity="' + (hot ? 1 : 0.32) + '"/>';
+      if (hot) out += '<circle r="3.5" fill="var(--accent)"><animate attributeName="opacity" values="0;1;1" dur="0.5s" fill="freeze"/></circle>';
+    });
+    svg.innerHTML = out;
+  }
+
+  var ro;
+  function redraw() { draw(null); }
+  window.addEventListener("resize", redraw);
+  // draw once settled; a single authored reveal of the trace
+  if (!reduce) {
+    setTimeout(function () {
+      draw(null);
+      // briefly pulse S1's trace as the authored moment
+      var first = anchors[0] && anchors[0].getAttribute("data-ref");
+      if (first) { setLit(first, true); setTimeout(function () { setLit(first, false); }, 1400); }
+    }, 420);
+  } else {
+    redraw();
+  }
 })();
 </script>
 </body>

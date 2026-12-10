@@ -6,6 +6,12 @@ from dataclasses import dataclass, field, asdict
 from typing import Any
 
 
+def _tier_label(tier: int) -> str:
+    # local import to avoid any import-order surprises; trust has no schema dep
+    from .trust import tier_meta
+    return tier_meta(tier)["label"]
+
+
 @dataclass
 class Passage:
     """A retrievable unit of source text with full provenance."""
@@ -18,8 +24,11 @@ class Passage:
     source_url: str
     effective_date: str = ""
     is_table: bool = False
-    trust: str = "approved"  # "approved" | "reputable" | "unverified" (see trust.py)
+    trust: str = "approved"  # legacy: "approved" | "reputable" | "unverified" (see trust.py)
+    tier: int = 1            # 1 Regulatory .. 5 Unverified (see trust.py); labels are tier 1
     publisher: str = ""      # e.g. "fda.gov", or "FDA label" for label passages
+    retrieved_date: str = "" # ISO date the passage was fetched (provenance)
+    page: str = ""           # page/section locator within the source, if any
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -69,7 +78,8 @@ class Answer:
             "message": self.message,
             "statements": self.statements,
             "citations": [
-                {"label": c.label, "score": round(c.score, 4), **c.passage.to_dict()}
+                {"label": c.label, "score": round(c.score, 4),
+                 "tier_label": _tier_label(c.passage.tier), **c.passage.to_dict()}
                 for c in self.citations
             ],
             "limitations": self.limitations,

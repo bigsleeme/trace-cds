@@ -37,6 +37,7 @@ from tracecds.schema import Answer  # noqa: E402
 from tracecds.cli import DEFAULT_DRUGS  # noqa: E402
 from tracecds.sources import build_corpus, label_to_passages, load_corpus, save_corpus, search_label  # noqa: E402
 from tracecds.text import content_tokens  # noqa: E402
+from tracecds.trust import tier_meta  # noqa: E402
 from tracecds.web import WebSearcher  # noqa: E402
 
 HERE = Path(__file__).parent
@@ -54,11 +55,26 @@ EXAMPLES = [
 ]
 
 
+def _dedup(passages: list) -> list:
+    """Drop exact-duplicate passages. On-demand openFDA lookups append to the corpus
+    file, so a drug fetched more than once leaves identical copies that would otherwise
+    occupy several retrieval slots and produce duplicate citations (S1, S2, S3 all the
+    same text)."""
+    seen, out = set(), []
+    for p in passages:
+        key = (p.source_title, p.section, p.text)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(p)
+    return out
+
+
 def load_or_build() -> list:
     if not os.path.exists(CORPUS_PATH):
         os.makedirs(os.path.dirname(CORPUS_PATH) or ".", exist_ok=True)
         save_corpus(build_corpus(DEFAULT_DRUGS, api_key=os.getenv("OPENFDA_API_KEY")), CORPUS_PATH)
-    return load_corpus(CORPUS_PATH)
+    return _dedup(load_corpus(CORPUS_PATH))
 
 
 # --------------------------------------------------------------------- pipeline
@@ -81,8 +97,9 @@ EXTRACTIVE_MODE = "Quoted from label"
 LLM_MODE = "Written answer"
 SYSTEMS = {}
 if LLM_AVAILABLE:
+    # Synthesis benefits from a wider, product-diverse source set (see pipeline._diversify).
     SYSTEMS[LLM_MODE] = TraceCDS(PASSAGES, generator=_LLM, retriever=RETRIEVER,
-                                 web=_WEB if WEB_AVAILABLE else None)
+                                 web=_WEB if WEB_AVAILABLE else None, k=8)
 SYSTEMS[EXTRACTIVE_MODE] = EXTRACTIVE
 ANSWER_MODES = list(SYSTEMS.keys())
 DEFAULT_ANSWER_MODE = ANSWER_MODES[0]
@@ -95,12 +112,12 @@ DRUG_LIST = sorted({p.drug for p in PASSAGES})
 # --------------------------------------------------------------------- render
 
 _CITE = re.compile(r"\[S(\d+)\]")
-SHORT_TRUST = {"approved": "Approved", "reputable": "Recognized institution", "unverified": "Not approved"}
 
 
 def _linkify(statement: str) -> str:
     text = html.escape(statement)
-    return _CITE.sub(lambda m: f'<a class="cite" href="#src-S{m.group(1)}">S{m.group(1)}</a>', text)
+    text = _CITE.sub(lambda m: f'<a class="cite" href="#src-S{m.group(1)}">S{m.group(1)}</a>', text)
+    return text.replace("</a><a class=\"cite\"", "</a> <a class=\"cite\"")  # space adjacent cites
 
 
 def answer_html(ans: Answer) -> str:
@@ -126,9 +143,11 @@ def answer_html(ans: Answer) -> str:
                         if p.effective_date else "")
             where = "DailyMed ↗" if p.drug else f"{html.escape(p.publisher)} ↗"
             whereline = p.source_title if p.section == p.source_title else p.source_title + " · " + p.section
+            meta = tier_meta(p.tier)
             src.append(
                 f'<div class="src-item" id="src-{c.label}"><b>{c.label}</b> '
-                f'<span class="trust {p.trust}">{SHORT_TRUST[p.trust]}</span> '
+                f'<span class="tier tier-{int(p.tier)}" title="Tier {int(p.tier)}: '
+                f'{html.escape(meta["description"])}">{html.escape(meta["short"])}</span> '
                 f'{html.escape(whereline)}{date_txt} · '
                 f'<a href="{html.escape(p.source_url)}" target="_blank" rel="noopener">{where}</a></div>')
         src.append("</div>")
@@ -185,6 +204,36 @@ def standalone_query(question: str, prior_questions: list[str]) -> str:
         return out[:300] or question
     except Exception:  # noqa: BLE001
         return question
+
+
+# A conversation turn from the client: {"role": "user"|"assistant", "content": "..."}
+def prior_user_questions(turns: list, history: list[str]) -> list[str]:
+    """Prior user questions, from structured turns if given, else the legacy history list."""
+    qs = [str(t.get("content", "")).strip() for t in turns
+          if isinstance(t, dict) and t.get("role") == "user" and str(t.get("content", "")).strip()]
+    return qs or [h for h in (history or []) if h and h.strip()]
+
+
+def conversation_context(turns: list, max_turns: int = 6, max_len: int = 500) -> str:
+    """Compact transcript of the recent conversation for the generator. Assistant
+    citation tags are stripped so the model never copies a prior turn's [S#] numbers."""
+    recent = [t for t in turns if isinstance(t, dict) and str(t.get("content", "")).strip()][-max_turns:]
+    lines = []
+    for t in recent:
+        who = "User" if t.get("role") == "user" else "TraceCDS"
+        text = _CITE.sub("", str(t.get("content", "")))
+        text = " ".join(text.split())
+        if len(text) > max_len:
+            text = text[:max_len].rstrip() + "…"
+        lines.append(f"{who}: {text}")
+    return "\n".join(lines)
+
+
+def answer_text(ans: Answer) -> str:
+    """Plain-text form of an answer, for carrying back as conversation context."""
+    if ans.statements:
+        return " ".join(ans.statements)
+    return ans.message or ""
 
 
 # --------------------------------------------------------------------- interactions
@@ -247,7 +296,7 @@ def _persist_live(passages: list) -> None:
         pass
 
 
-def live_label_answer(question: str, answer_mode: str):
+def live_label_answer(question: str, answer_mode: str, context: str = ""):
     """Answer from a drug's label fetched live from openFDA, for drugs not in the
     pre-indexed corpus. Returns an answered Answer, or None if nothing matched."""
     if not LIVE_LOOKUP:
@@ -271,7 +320,7 @@ def live_label_answer(question: str, answer_mode: str):
             continue
         transient = TraceCDS(passages, generator=generator,
                              retriever=BM25Retriever(passages), web=None)
-        ans = transient.ask(question[:500], mode="labels")
+        ans = transient.ask(question[:500], mode="labels", context=context)
         if ans.status == "answered":
             ans.limitations.append("This drug's label was fetched live from openFDA/DailyMed on "
                                    "demand (not in the pre-indexed set).")
@@ -279,7 +328,7 @@ def live_label_answer(question: str, answer_mode: str):
     return None
 
 
-def run_query(answer_mode: str, question: str, source_mode: str):
+def run_query(answer_mode: str, question: str, source_mode: str, context: str = ""):
     """Route a question across tiers of FDA-label sourcing, then the web:
     interaction check -> (on-demand lookup when no indexed drug is named) ->
     local index -> web (auto)."""
@@ -291,24 +340,24 @@ def run_query(answer_mode: str, question: str, source_mode: str):
         return system.ask_interactions(drugs)
 
     if smode == "web":
-        return system.ask(question[:500], mode="web")
+        return system.ask(question[:500], mode="web", context=context)
 
     # If the question names a drug that isn't pre-indexed, fetch that drug's label
     # live from openFDA first -- otherwise a keyword match in some other drug's
     # label could answer in the wrong context.
     if not system.retriever.mentioned_drugs(question):
-        live = live_label_answer(question, answer_mode)
+        live = live_label_answer(question, answer_mode, context)
         if live is not None:
             return live
 
     # pre-indexed labels
-    ans = system.ask(question[:500], mode="labels")
+    ans = system.ask(question[:500], mode="labels", context=context)
     if ans.status in ("answered", "blocked"):
         return ans
 
     # still nothing -> web, only in "labels, then web" (auto) mode
     if smode == "auto" and system.web is not None:
-        web_ans = system.ask(question[:500], mode="web")
+        web_ans = system.ask(question[:500], mode="web", context=context)
         web_ans.limitations.insert(0, "Not covered by indexed or on-demand FDA labels, so the web was searched.")
         return web_ans
     return ans
@@ -351,7 +400,12 @@ class V1AskRequest(BaseModel):
     answer_mode: str | None = Field(None, description=f"One of {ANSWER_MODES}. Default: {DEFAULT_ANSWER_MODE}.")
     source_mode: str | None = Field(None, description=f"One of {SOURCE_CHOICES}. Default: {DEFAULT_SOURCE_MODE}.")
     history: list[str] = Field(default_factory=list,
-                               description="Prior user questions (oldest first) so follow-ups resolve references.")
+                               description="Prior user questions (oldest first) so follow-ups resolve references. "
+                                           "Legacy; prefer `turns` for full multi-turn context.")
+    turns: list[dict] = Field(default_factory=list,
+                              description="Prior conversation turns, oldest first, each "
+                                          '{"role": "user"|"assistant", "content": "..."}. Lets follow-ups '
+                                          "continue the thread; every statement is still verified against its sources.")
 
 
 class V1Citation(BaseModel):
@@ -365,7 +419,9 @@ class V1Citation(BaseModel):
     source_url: str
     effective_date: str
     is_table: bool
-    trust: str = Field(..., description="approved | reputable | unverified")
+    trust: str = Field(..., description="legacy: approved | reputable | unverified")
+    tier: int = Field(1, description="1 Regulatory, 2 Clinical evidence, 3 Reference, 4 Professional media, 5 Unverified")
+    tier_label: str = Field("Regulatory", description="Human-readable tier name")
     publisher: str
 
 
@@ -397,6 +453,7 @@ class AskRequest(BaseModel):
     answer_mode: str = DEFAULT_ANSWER_MODE
     source_mode: str = DEFAULT_SOURCE_MODE
     history: list[str] = []
+    turns: list[dict] = []
 
 
 @app.get("/api/config", include_in_schema=False)
@@ -415,9 +472,11 @@ def web_ask(req: AskRequest) -> JSONResponse:
     question = (req.question or "").strip()
     if not question:
         return JSONResponse({"error": "empty question"}, status_code=400)
-    query = standalone_query(question, req.history)
-    ans = run_query(req.answer_mode, query, req.source_mode)
-    return JSONResponse({"html": answer_html(ans), "status": ans.status})
+    prior_qs = prior_user_questions(req.turns, req.history)
+    query = standalone_query(question, prior_qs)
+    context = conversation_context(req.turns)
+    ans = run_query(req.answer_mode, query, req.source_mode, context)
+    return JSONResponse({"html": answer_html(ans), "text": answer_text(ans), "status": ans.status})
 
 
 # ----- public v1 developer API (key required) -----
@@ -458,8 +517,10 @@ def v1_ask(req: V1AskRequest, _: str = Depends(require_key)) -> dict:
         raise HTTPException(400, f"answer_mode must be one of {ANSWER_MODES}.")
     if source_mode not in SOURCE_MODES:
         raise HTTPException(400, f"source_mode must be one of {list(SOURCE_MODES)}.")
-    query = standalone_query(question, req.history)
-    ans = run_query(answer_mode, query, source_mode)
+    prior_qs = prior_user_questions(req.turns, req.history)
+    query = standalone_query(question, prior_qs)
+    context = conversation_context(req.turns)
+    ans = run_query(answer_mode, query, source_mode, context)
     out = ans.to_dict()
     out["query_used"] = query
     out["answer_mode"] = answer_mode
@@ -498,7 +559,14 @@ def v1_interactions(req: V1InteractionsRequest, _: str = Depends(require_key)) -
 # ----- web chat (served last so the static mount doesn't shadow the API) -----
 @app.get("/", include_in_schema=False)
 def index() -> FileResponse:
-    return FileResponse(CHAT_DIR / "index.html")
+    # no-cache: the browser must revalidate the HTML on each load so it always
+    # picks up the current versioned asset links (style.css?v=N, app.js?v=N).
+    # Without this, browsers heuristically cache the HTML and returning users can
+    # be pinned to a stale page (e.g. missing the chat-history UI).
+    return FileResponse(
+        CHAT_DIR / "index.html",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 app.mount("/", StaticFiles(directory=CHAT_DIR), name="static")

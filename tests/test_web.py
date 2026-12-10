@@ -1,15 +1,26 @@
 from tracecds.pipeline import TraceCDS
-from tracecds.trust import classify
+from tracecds.trust import classify, tier_of
 from tracecds.web import WebSearcher, extract_text
 
 
 def test_trust_tiers():
-    assert classify("https://www.fda.gov/news-events/press") == "approved"
-    assert classify("https://pubmed.ncbi.nlm.nih.gov/123/") == "approved"
-    assert classify("https://www.mayoclinic.org/x") == "reputable"
-    assert classify("https://med.stanford.edu/x") == "reputable"
+    # 5-level integer tiers (assigned by code from the domain)
+    assert tier_of("https://www.fda.gov/news-events/press") == 1
+    assert tier_of("https://dailymed.nlm.nih.gov/x") == 1
+    assert tier_of("https://pubmed.ncbi.nlm.nih.gov/123/") == 2
+    assert tier_of("https://clinicaltrials.gov/study/NCT1") == 2
+    assert tier_of("https://medlineplus.gov/druginfo/x") == 3
+    assert tier_of("https://www.mayoclinic.org/x") == 3
+    assert tier_of("https://med.stanford.edu/x") == 3        # .edu -> Reference
+    assert tier_of("https://www.drugs.com/metformin.html") == 4
+    assert tier_of("https://www.example-news.com/story") == 5
+    assert tier_of("https://notfda.gov.evil.com/") == 5      # evil.com, not a gov domain
+
+    # legacy 3-level mapping: tiers 1-3 -> approved, 4 -> reputable, 5 -> unverified
+    assert classify("https://www.fda.gov/x") == "approved"
+    assert classify("https://www.mayoclinic.org/x") == "approved"
+    assert classify("https://www.drugs.com/x") == "reputable"
     assert classify("https://www.example-news.com/story") == "unverified"
-    assert classify("https://notfda.gov.evil.com/") == "unverified"
 
 
 def test_extract_text_skips_navigation():

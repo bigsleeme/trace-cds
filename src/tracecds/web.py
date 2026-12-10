@@ -15,7 +15,9 @@ from html.parser import HTMLParser
 
 from .chunking import chunk_text
 from .schema import Passage
-from .trust import RANK, classify, domain_of
+from datetime import date as _date
+
+from .trust import classify, domain_of, tier_of
 
 USER_AGENT = "TraceCDS/0.2 (+https://github.com/bigsleeme/trace-cds)"
 
@@ -99,7 +101,7 @@ class WebSearcher:
     def passages_for(self, question: str) -> list[Passage]:
         """Search, prefer authoritative sources, fetch pages, and split them into passages."""
         results = self.search(question)
-        ranked = sorted(enumerate(results), key=lambda x: (RANK[classify(x[1]["url"])], x[0]))
+        ranked = sorted(enumerate(results), key=lambda x: (tier_of(x[1]["url"]), x[0]))
         chosen, per_domain = [], {}
         for _, r in ranked:
             d = domain_of(r["url"])
@@ -120,8 +122,11 @@ class WebSearcher:
             title = title or r.get("title", "") or d
             if not text:
                 text = r.get("content", "")
+            tier = tier_of(url)
+            retrieved = _date.today().isoformat()
             for j, chunk in enumerate(chunk_text(text, max_chars=700)[:40]):
                 passages.append(Passage(
                     passage_id=f"web:{d}:{len(passages)}:{j}", text=chunk, drug="", section=title,
-                    source_title=title, source_url=url, trust=classify(url), publisher=d))
+                    source_title=title, source_url=url, trust=classify(url), tier=tier,
+                    publisher=d, retrieved_date=retrieved))
         return passages

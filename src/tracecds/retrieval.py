@@ -36,6 +36,24 @@ class BM25Retriever:
         q = query.lower()
         return [d for d in self.drugs if d in q]
 
+    def mentioned_sources(self, query: str) -> list[str]:
+        """Label source_titles whose brand name is named in the query. Brand names
+        (e.g. Ozempic, Wegovy) are not generic drug names, so mentioned_drugs misses
+        them -- but two brands can share one generic (both semaglutide) and have
+        different instructions, so a question that names them must retrieve each."""
+        import re
+
+        q = query.lower()
+        hits = set()
+        for p in self.passages:
+            if not p.drug:
+                continue
+            for brand in re.findall(r"\(([^)]+)\)", p.source_title):
+                b = brand.strip().lower()
+                if len(b) >= 3 and b in q:
+                    hits.add(p.source_title)
+        return sorted(hits)
+
     def score(self, query: str) -> list[float]:
         q = content_tokens(query)
         scores = []
@@ -69,11 +87,30 @@ class HybridRetriever(BM25Retriever):
     def __init__(self, passages: list[Passage], model_name: str = "BAAI/bge-m3",
                  alpha: float = 0.5) -> None:
         super().__init__(passages)
+        import hashlib
+        import os
+
+        import numpy as np
         from sentence_transformers import SentenceTransformer  # optional dependency
 
         self.alpha = alpha
-        self.model = SentenceTransformer(model_name)
-        self.emb = self.model.encode([p.text for p in passages], normalize_embeddings=True)
+        device = os.getenv("TRACECDS_ST_DEVICE") or None  # e.g. "cpu" to avoid GPU memory caps
+        self.model = SentenceTransformer(model_name, device=device)
+
+        texts = [p.text for p in passages]
+        # Cache the corpus embeddings so restarts don't re-embed the whole corpus.
+        key = hashlib.sha1(("\n".join([model_name, *texts])).encode("utf-8")).hexdigest()[:16]
+        cache = f"{os.getenv('TRACECDS_EMB_CACHE', 'data/emb_cache')}_{key}.npy"
+        if os.path.exists(cache):
+            self.emb = np.load(cache)
+        else:
+            self.emb = self.model.encode(texts, normalize_embeddings=True,
+                                         batch_size=32, show_progress_bar=False)
+            try:
+                os.makedirs(os.path.dirname(cache) or ".", exist_ok=True)
+                np.save(cache, self.emb)
+            except OSError:
+                pass
 
     def score(self, query: str) -> list[float]:
         sparse = super().score(query)
@@ -87,9 +124,12 @@ class Reranker:
     """Cross-encoder reranker (requires sentence-transformers)."""
 
     def __init__(self, model_name: str = "BAAI/bge-reranker-v2-m3") -> None:
+        import os
+
         from sentence_transformers import CrossEncoder  # optional dependency
 
-        self.model = CrossEncoder(model_name)
+        device = os.getenv("TRACECDS_ST_DEVICE") or None
+        self.model = CrossEncoder(model_name, device=device)
 
     def rerank(self, query: str, passages: list[Passage], top_k: int) -> list[tuple[Passage, float]]:
         pairs = [[query, p.text] for p in passages]
@@ -119,7 +159,15 @@ class HybridRerankRetriever(HybridRetriever):
 
 
 def build_retriever(passages: list[Passage]) -> BM25Retriever:
-    """HybridRerankRetriever if the dense extras are installed, else plain BM25."""
+    """HybridRerankRetriever if the dense extras are installed, else plain BM25.
+
+    Set TRACECDS_DISABLE_DENSE=1 to force BM25 even when the dense extras are
+    present (e.g. on a machine without the memory to hold the embeddings).
+    """
+    import os
+
+    if os.getenv("TRACECDS_DISABLE_DENSE"):
+        return BM25Retriever(passages)
     try:
         return HybridRerankRetriever(passages)
     except ImportError:

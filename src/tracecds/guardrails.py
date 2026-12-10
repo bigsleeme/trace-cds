@@ -145,12 +145,17 @@ class StatementCheck:
 
 
 def check_statement(statement: str, sources: dict[int, Passage],
-                    min_support: float = 0.6) -> StatementCheck:
+                    min_support: float = 0.6, require_support: bool = True) -> StatementCheck:
     """Verify one generated statement against its cited sources.
 
     A statement passes only if it (a) cites at least one provided source,
-    (b) every number in it appears in those sources, (c) most of its content
-    words appear in those sources, and (d) it does not direct care.
+    (b) every number in it appears in those sources, (c) its content words
+    appear in those sources, and (d) it does not direct care.
+
+    The word-overlap support test (c) suits quoted/extractive output. For a
+    model that paraphrases (grounded synthesis), pass require_support=False and
+    verify support separately with an entailment check (see pipeline._verified);
+    the number and directive checks below still run and stay strict.
     """
     cited = [int(n) for n in CITATION_RE.findall(statement)]
     valid = [n for n in cited if n in sources]
@@ -178,7 +183,7 @@ def check_statement(statement: str, sources: dict[int, Passage],
         check_text = " ".join(quotes) if quotes else _ATTRIBUTION_RE.sub("", body)
         stmt_tokens = [t for t in content_tokens(check_text) if not t.isdigit() and t != "label"]
         support = (sum(t in src_tokens for t in stmt_tokens) / len(stmt_tokens)) if stmt_tokens else 0.0
-    if support < min_support:
+    if require_support and support < min_support:
         return StatementCheck(False, f"insufficient support in cited source ({support:.0%})", valid, support)
 
     directive = find_directive(statement)

@@ -9,7 +9,7 @@ class ScriptedLLM:
     def __init__(self, lines):
         self.lines = lines
 
-    def generate(self, question, passages):
+    def generate(self, question, passages, context=""):
         return self.lines
 
 

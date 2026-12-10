@@ -1,0 +1,87 @@
+# TraceCDS — Upgrade Decisions Log
+
+_Records where the implementation diverges from TRACECDS_UPGRADE_PLAN.md and why._
+_Append-only; newest at the bottom of each section._
+
+## Divergences from the plan (decided during Step 0)
+
+### D1 — Keep the custom chat frontend (not Gradio)
+The plan and the stale docker-compose comment mention Gradio. The app already ships a
+custom FastAPI + static `chat/` UI with history. We keep it; it's better suited to the
+tiered-source / verdict rendering the plan wants. No migration to Gradio.
+
+### D2 — Retrieval: decide vector store before Phase 2 (open)
+Plan assumes Qdrant. Reality: BM25 over `data/corpus.jsonl`, dense disabled for RAM.
+Options: (a) keep BM25 + add connectors as JSONL ingestion; (b) adopt **Qdrant Cloud free
+tier** (hosted, no local RAM) with a free hosted embedding API. Blocking decision — see
+Open Questions Q2.
+
+### D3 — Ensemble is a cost/latency change, gated on provider keys (open)
+Moving from 1 LLM call to 3 answer models + 1 verdict model is ~4× tokens/query and needs
+OpenRouter + NVIDIA keys. We will build the ensemble behind a feature flag
+(`TRACECDS_ENSEMBLE=0/1`) so the single-model path keeps working and the ensemble is opt-in
+per deployment. Model IDs in the plan are placeholders and MUST be confirmed live. See Q1.
+
+### D4 — 5-tier trust extends the existing 3-tier, not a rewrite
+`trust.py` already maps domains → {approved, reputable, unverified}. We extend to the plan's
+tier 1–5 in `config/source_tiers.yaml`, keep backward-compatible string labels, and carry
+both an integer `tier` and a human label on `Passage`. Touches `schema.py`, guardrails, UI.
+
+### D5 — Deployment stays on the Mac for now (open)
+Live runs on this Mac via launchd + Cloudflare and works. Plan Phase 1 ("move off the
+laptop", Docker→Oracle Free ARM) is a disruptive migration. Proposal: treat Phase 1 as
+**optional/last**, not first — do the feature work against the running Mac service, and only
+containerise for cloud once features stabilise. See Q3.
+
+### D6 — Adapted phase ordering (proposed)
+The plan's Phase 1 (move off laptop) is deferred. Suggested value-first order that doesn't
+break the live service and minimises new spend until approved:
+
+1. **Step 0** (this) — map + docs. ✅
+2. **Tiers & provenance** (plan Phase 2, no new providers): 5-tier `source_tiers.yaml`,
+   `Passage` gets integer tier + `retrieved_date` + `page`; UI tier badges + hover sentence.
+3. **New source connectors** (plan Phase 2): PubMed E-utilities, ClinicalTrials.gov, RxNorm,
+   EMA — all free, keyless or free-key. Ingest as tiered passages.
+4. **Verdict + confidence** (plan Phase 3) behind `TRACECDS_ENSEMBLE` flag; single-model
+   verdict first (cheap), multi-model ensemble when keys/budget approved.
+5. **Exports** (plan Phase 5): copy-with-citations now; PDF/DOCX/CSV/BibTeX next.
+6. **Diagrams** (plan Phase 4), **Document upload** (Phase 6), **Phase 7 extras**,
+   **Phase 8 eval**, **containerise/cloud** (old Phase 1) — later.
+
+## Owner decisions (2026-12-10)
+
+- **Q1 — Answer engine → Single model + verdict layer.** Keep the single DeepInfra Nemotron
+  model; build the verdict / tier / confidence / conflict logic around it. **No multi-model
+  ensemble, no new provider keys for now.** (Ensemble may come later behind a flag.)
+- **Q2 — Retrieval → Keep BM25 + add sources.** No Qdrant. New connectors (PubMed,
+  ClinicalTrials.gov, RxNorm, EMA) ingest as tiered passages into the JSONL corpus.
+- **Q3 — Deployment → stay on the Mac, feature-first.** Containerise/cloud deferred to the end.
+- **Start order → (1) 5-tier sources + tier badges** [in progress], then connectors, then
+  verdict+confidence (single-model), then exports.
+- **Q4 — `scanner/`** still open (triage later; not blocking).
+
+## Build log
+
+### 2026-12-10 — Increment 1: 5-tier trust system ✅ DONE
+Extended `trust.py` (3 string tiers) → **5 integer tiers** via `config/source_tiers.yaml`
+(editable, with a built-in fallback so the service never depends on the file parsing).
+Backward-compatible legacy string (approved/reputable/unverified) is **derived from the
+integer tier**: tiers 1–3 → approved, 4 → reputable, 5 → unverified.
+
+Changes:
+- `config/source_tiers.yaml` — domain → tier map (unknown → 5). PyYAML available in venv.
+- `trust.py` — `tier_of(url)`, `tier_meta(tier)`, `legacy_label`, `classify` (derived); `.edu` → tier 3.
+- `schema.py` — `Passage.tier:int=1`, `retrieved_date`, `page`; `Answer.to_dict` adds `tier_label`.
+- `sources.py` — label passages tagged tier 1 + retrieved_date.
+- `web.py` — web passages tagged `tier_of(url)`; ranking now sorts by tier.
+- `generate.py` — passage context shows "tier N <label>" to the model (helps future verdict).
+- `app.py` — Sources list renders a 5-step `.tier-N` badge with hover description; V1 API exposes `tier` + `tier_label`.
+- `chat/style.css` — `.tier-1..5` colour ramp (green→red); bumped `style.css?v=7`.
+- Tests: updated `test_web.py::test_trust_tiers` to the 5-tier semantics; fixed pre-existing
+  `ScriptedLLM.generate` signature (missing `context`). **27 passed, 3 skipped.**
+
+Verified live: label answers show tier-1 Regulatory; web-only answers show tier-2 Clinical
+evidence; hover descriptions present. Service healthy, web+llm available.
+
+**Next:** Increment 2 — new source connectors (PubMed E-utilities, ClinicalTrials.gov,
+RxNorm, EMA) ingested as tiered passages.

@@ -17,20 +17,45 @@ from .chunking import split_sentences
 from .schema import Passage
 from .text import content_tokens
 
-SYSTEM_PROMPT = """You support healthcare professionals by summarizing the numbered sources provided
-(FDA drug labeling or web pages).
-Rules:
-- Use ONLY the numbered sources provided. If they do not answer the question, reply exactly: INSUFFICIENT
-- Write 2 to 5 short statements. End every statement with its source tag, e.g. [S2].
-- Report what each source says ("According to fda.gov...", "The label states..."). Do not give orders, choose a treatment,
-  set a dose for a specific patient, or make a diagnosis.
-- Copy numbers (doses, frequencies, thresholds) exactly as they appear in the sources.
-Return one statement per line, nothing else."""
+SYSTEM_PROMPT = """You are a clinical drug-information assistant for healthcare professionals. Answer the
+question using ONLY the numbered sources provided (FDA drug labeling or web pages).
+
+How to answer:
+- Answer the actual question directly, in your own words. You do not need to quote; synthesize across the
+  sources and combine related facts into one clear statement instead of repeating near-duplicates.
+- If the question covers more than one drug or product (for example two different brand-name products),
+  answer for EACH one separately, and begin that line with the product's name so it is clear which is which.
+- Report what the sources say, and attribute every statement: "The Ozempic label says...", "According to the
+  Wegovy label...", "The source states...". Never phrase anything as an instruction or command to the reader
+  (no "take", "administer", "give", "use", "avoid", "start", "stop"); describe what the label says to do, e.g.
+  "The label says a missed dose should be administered within 5 days."
+- Do NOT choose a treatment, set a dose for a specific patient, or make a diagnosis.
+- Copy every number (doses, frequencies, thresholds, days, hours) exactly as it appears in the sources.
+- End every statement with the tag(s) of the source(s) it came from, e.g. [S2], or [S1][S3] for more than one.
+- If the sources do not cover part of the question, say so plainly for that part. If they do not address the
+  question at all, reply with exactly: INSUFFICIENT
+Return one statement per line, nothing else -- no preamble, no bullet characters, no markdown."""
+
+_VERIFY_SYS = (
+    "You check whether a SOURCE supports a CLAIM. Reply with exactly one word: YES or NO. "
+    "Answer YES only if every fact, number, and condition in the CLAIM is stated in or directly "
+    "implied by the SOURCE (the claim may paraphrase or combine the source's wording). Answer NO if "
+    "the claim adds, changes, or contradicts anything, or states something the source does not contain.")
+
+FOLLOWUP_NOTE = (
+    "\n\nThis question is a follow-up in an ongoing conversation. Use the conversation so far ONLY "
+    "to understand what the latest question refers to (resolve words like 'it', 'that', 'the dose', "
+    "'those patients') and to avoid repeating statements you already gave. You may open with a brief "
+    "connective phrase, but every statement must still be supported by and cite the numbered sources "
+    "below -- never rely on the conversation for facts. If the sources do not cover the follow-up, "
+    "reply exactly: INSUFFICIENT")
 
 
 def format_sources(passages: list[Passage]) -> str:
+    from .trust import tier_meta
     return "\n\n".join(
-        f"[S{i}] {p.source_title} - {p.section} ({p.publisher or 'source'}; trust: {p.trust}):\n{p.text}"
+        f"[S{i}] {p.source_title} - {p.section} "
+        f"({p.publisher or 'source'}; tier {int(p.tier)} {tier_meta(p.tier)['label']}):\n{p.text}"
         for i, p in enumerate(passages, 1))
 
 
@@ -51,7 +76,8 @@ class ExtractiveGenerator:
         self.max_statements = max_statements
         self.per_passage = per_passage
 
-    def generate(self, question: str, passages: list[Passage]) -> list[str]:
+    def generate(self, question: str, passages: list[Passage], context: str = "") -> list[str]:
+        # Quote mode ignores conversation context: it only ever quotes source sentences.
         q = set(content_tokens(question))
         candidates: list[tuple[float, int, str]] = []
         for i, p in enumerate(passages, 1):
@@ -139,8 +165,18 @@ class LLMGenerator:
         text = data["choices"][0]["message"]["content"] or ""
         return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()  # reasoning models
 
-    def generate(self, question: str, passages: list[Passage]) -> list[str]:
-        text = self.complete(SYSTEM_PROMPT, f"Sources:\n{format_sources(passages)}\n\nQuestion: {question}")
+    def supports(self, claim: str, source_text: str) -> bool:
+        """Entailment check: does the cited source support this (possibly paraphrased) claim?
+        Lets grounded synthesis pass while still catching anything the source does not back."""
+        claim = re.sub(r"\[S\d+\]", "", claim).strip()
+        user = (f"SOURCE:\n{source_text[:4000]}\n\nCLAIM:\n{claim}\n\n"
+                "Does the SOURCE support the CLAIM? Answer YES or NO.")
+        return self.complete(_VERIFY_SYS, user).strip().upper().startswith("Y")
+
+    def generate(self, question: str, passages: list[Passage], context: str = "") -> list[str]:
+        system = SYSTEM_PROMPT + (FOLLOWUP_NOTE if context else "")
+        convo = f"Conversation so far:\n{context}\n\n" if context else ""
+        text = self.complete(system, f"{convo}Sources:\n{format_sources(passages)}\n\nQuestion: {question}")
         if text.strip().upper().startswith("INSUFFICIENT"):
             return []
         lines = [re.sub(r"^\s*[-*\d.)]+\s*", "", ln).strip() for ln in text.splitlines()]

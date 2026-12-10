@@ -1,0 +1,246 @@
+/* TraceCDS — "The Source Apparatus": a clinical critical-edition identity.
+   Cool document ground, cool-black ink, one regulatory ink-blue reserved for
+   the apparatus (citations, source rules, the trace). State colors mean state. */
+:root{
+  --paper:#f3f5f8;        /* cool document ground */
+  --surface:#ffffff;
+  --ink:#12161b;          /* cool near-black */
+  --ink-2:#2b323b;
+  --body:#474f59;
+  --muted:#5e6672;       /* AA on paper, surface, and the tinted panels */
+  --line:#e3e8ed;
+  --line-2:#d1d9e1;
+  --accent:#1b45c4;       /* regulatory ink-blue — the apparatus color */
+  --accent-ink:#17379c;
+  --accent-soft:#e9eefb;
+  --ok:#15794a;           /* verified */
+  --ok-soft:#e6f1eb;
+  --bad:#b1231f;          /* removed / declined */
+  --bad-soft:#f7eae9;
+  --ink-deep:#0f1319;     /* controlled strip */
+  --maxw:1140px;
+  --serif:"Spectral",Georgia,"Times New Roman",serif;
+  --sans:"Hanken Grotesk",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"Spline Sans Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--paper);color:var(--body);
+  font-family:var(--sans);font-size:16.5px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 32px}
+
+/* browser surfaces carry the design too */
+::selection{background:var(--accent-soft);color:var(--ink)}
+a{color:var(--accent);text-decoration:none}
+a:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+html{scrollbar-color:var(--line-2) transparent}
+*::-webkit-scrollbar{width:11px;height:11px}
+*::-webkit-scrollbar-thumb{background:var(--line-2);border:3px solid var(--paper);border-radius:8px}
+*::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+h1,h2,h3{color:var(--ink);margin:0;font-weight:500;letter-spacing:-.012em}
+h1,h2,h3,.entry-q,.statement,.col-body,.final-sec h2{font-family:var(--serif)}
+section{padding:84px 0}
+
+/* ---- controlled-document strip (the required notice) ---- */
+.control-strip{background:var(--ink-deep);color:#c6ccd6}
+.control-inner{display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:12px;letter-spacing:.02em;padding-block:11px}
+.control-id{color:#8893a6;white-space:nowrap;border-right:1px solid #2a313c;padding-right:16px}
+.control-note{color:#aeb6c2;font-family:var(--sans);font-size:12.5px;letter-spacing:0}
+.control-note strong{color:#fff;font-weight:600}
+
+/* ---- masthead ---- */
+.masthead{position:sticky;top:0;z-index:40;background:rgba(243,245,248,.9);
+  backdrop-filter:saturate(1.2) blur(8px);border-bottom:1px solid var(--line-2)}
+.masthead-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:70px}
+.wordmark{display:flex;align-items:baseline;gap:10px;color:var(--ink)}
+.wordmark:hover{text-decoration:none}
+.wordmark .mark{width:26px;height:26px;align-self:center;flex:none}
+.wm-name{font-weight:700;font-size:19px;letter-spacing:-.02em;color:var(--ink)}
+.wm-sub{font-size:12.5px;color:var(--muted);border-left:1px solid var(--line-2);padding-left:10px}
+.masthead-nav{display:flex;align-items:center;gap:26px}
+.masthead-nav a{color:var(--ink-2);font-size:14.5px;font-weight:500}
+.masthead-nav a:hover{color:var(--accent);text-decoration:none}
+.masthead-nav .action{color:#fff}
+
+/* ---- buttons ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  font-family:var(--sans);font-weight:600;font-size:14.5px;padding:11px 20px;border-radius:7px;
+  border:1px solid transparent;transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .2s ease,transform .12s ease}
+.btn:hover{text-decoration:none}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 1px 2px rgba(18,22,27,.12)}
+.btn.primary:hover{background:var(--accent-ink);box-shadow:0 8px 20px -10px rgba(27,69,196,.55);transform:translateY(-1px)}
+.btn.ghost{background:var(--surface);color:var(--ink);border-color:var(--line-2)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn.lg{padding:14px 28px;font-size:15.5px}
+.masthead-nav .action{background:var(--accent);padding:9px 16px;border-radius:7px;font-weight:600}
+.masthead-nav .action:hover{background:var(--accent-ink);color:#fff}
+
+/* ---- FIRST VIEWPORT: the specimen ---- */
+.specimen-wrap{padding:66px 0 78px;position:relative}
+.specimen-wrap::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% 30px;
+  -webkit-mask-image:linear-gradient(#000,transparent 72%);mask-image:linear-gradient(#000,transparent 72%);opacity:.5}
+.specimen-wrap .wrap{position:relative;z-index:1}
+.specimen-lede{max-width:58ch}
+.specimen-lede h1{font-size:clamp(34px,5vw,56px);line-height:1.05;letter-spacing:-.025em;font-weight:500}
+.specimen-lede p{margin:20px 0 0;font-size:17.5px;color:var(--ink-2);max-width:60ch}
+
+/* the entry (monograph record) */
+.entry{margin:36px 0 0;background:var(--surface);border:1px solid var(--line-2);border-radius:14px;
+  overflow:hidden;box-shadow:0 1px 2px rgba(18,22,27,.05),0 24px 50px -30px rgba(18,22,27,.28)}
+.entry-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:12px 24px;background:#fafbfd;border-bottom:1px solid var(--line);
+  font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--muted)}
+.entry-ref{color:var(--ink-2);text-transform:uppercase}
+.entry-grid{position:relative;display:grid;grid-template-columns:1fr 300px;gap:0}
+.entry-text{padding:26px 28px}
+.entry-q{font-size:23px;font-weight:600;line-height:1.25;margin:0 0 18px;letter-spacing:-.015em}
+.statement{font-size:17px;line-height:1.62;color:var(--ink);margin:0 0 16px}
+.statement .sec{color:var(--accent-ink);font-weight:600;font-style:italic}
+.anchor{text-decoration:none;white-space:nowrap}
+.anchor sup{font-family:var(--mono);font-size:10.5px;font-weight:600;color:var(--accent);
+  background:var(--accent-soft);border-radius:4px;padding:1px 4px;margin-left:3px;vertical-align:.4em;
+  transition:background .15s ease,color .15s ease}
+.anchor:hover sup,.anchor.lit sup{background:var(--accent);color:#fff}
+
+.criteria{margin-top:22px;padding-top:16px;border-top:1px dashed var(--line-2);
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.crit-head{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.crit{font-size:12.5px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px}
+.crit b{font-family:var(--mono);font-weight:600;color:var(--ink)}
+.crit[data-ok]::before{content:"";width:9px;height:9px;border-radius:50%;
+  background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
+
+/* apparatus panel */
+.apparatus{padding:26px 24px;background:#fafbfd;border-left:1px solid var(--line)}
+.apparatus-title{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);margin:0 0 14px;font-weight:600}
+.source-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:none}
+.source{display:flex;gap:11px;padding:11px 12px;border-radius:9px;border:1px solid transparent;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.source.lit{background:var(--accent-soft);border-color:#c5d2f5;box-shadow:0 6px 16px -10px rgba(27,69,196,.5)}
+.src-tag{font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;background:var(--accent);
+  border-radius:5px;padding:2px 7px;height:max-content;letter-spacing:.02em}
+.src-body{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.src-drug{color:var(--ink);font-weight:600}
+.src-sec{color:var(--accent-ink);font-weight:500}
+.src-meta{color:var(--muted);font-family:var(--mono);font-size:12px;letter-spacing:.01em}
+
+/* trace overlay (desktop): JS draws connector paths */
+.trace-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:2}
+
+.specimen-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:30px 0 0}
+.facts{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 0 6px;padding:0}
+.facts li{position:relative;padding-left:16px;font-size:13px;color:var(--muted);font-weight:500}
+.facts li::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);
+  width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+/* ---- section headers (shared) ---- */
+.sec-h{font-size:clamp(26px,3.3vw,36px);letter-spacing:-.02em;font-weight:500}
+.sec-h.left{text-align:left}
+.sec-note{margin:14px 0 0;color:var(--body);font-size:16px;max-width:66ch}
+
+/* ---- METHOD register ---- */
+.register-sec{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.register{list-style:none;margin:42px 0 0;padding:0;border-top:1px solid var(--line)}
+.reg-row{display:grid;grid-template-columns:72px 1fr;gap:20px;align-items:start;
+  padding:24px 6px;border-bottom:1px solid var(--line)}
+.reg-n{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--accent);padding-top:3px}
+.reg-b h3{font-size:19px;margin:0 0 6px;letter-spacing:-.01em}
+.reg-b p{margin:0;font-size:15px;color:var(--body);line-height:1.6;max-width:72ch}
+
+/* ---- EVIDENCE table ---- */
+.results{width:100%;border-collapse:collapse;margin:36px 0 0;font-variant-numeric:tabular-nums}
+.results th,.results td{text-align:left;padding:17px 18px;border-bottom:1px solid var(--line)}
+.results thead th{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--muted);font-weight:600;border-bottom:1.5px solid var(--line-2)}
+.results tbody th{font-weight:500;color:var(--ink);font-size:15.5px;width:42%}
+.results td{font-size:15px}
+.results .val{font-family:var(--mono);font-weight:600;font-size:20px;letter-spacing:-.01em}
+.results td.good{background:var(--ok-soft)}
+.results td.good .val{color:var(--ok)}
+.results td.bad .val{color:var(--bad)}
+.results tbody tr:last-child th,.results tbody tr:last-child td{border-bottom:0}
+.evidence-foot{margin:22px 0 0;font-size:14.5px;color:var(--body);max-width:72ch;line-height:1.6}
+
+/* ---- RULES clauses ---- */
+.clauses{margin:40px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;
+  column-gap:48px}
+.clause{padding:20px 0;border-bottom:1px solid var(--line)}
+.clause dt{font-size:16.5px;color:var(--ink);font-weight:600;display:flex;align-items:baseline;gap:10px;letter-spacing:-.01em}
+.cl-n{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600}
+.clause dd{margin:6px 0 0 34px;font-size:14.5px;color:var(--body);line-height:1.55}
+
+/* ---- OPEN SOURCE ---- */
+.open-sec{background:var(--surface);border-top:1px solid var(--line)}
+.open-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:start}
+.open-copy p{font-size:15.5px;line-height:1.7;color:var(--ink-2);margin:20px 0 0}
+.caveat{font-size:14.5px;color:var(--body);background:var(--paper);border:1px solid var(--line-2);
+  border-radius:9px;padding:14px 16px}
+.caveat-tag{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--accent);margin-right:8px;vertical-align:0}
+.open-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.stack{border:1px solid var(--line-2);border-radius:12px;overflow:hidden;background:var(--surface)}
+.stack-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:15px 18px;
+  font-size:14.5px;color:var(--ink-2);font-weight:500;border-bottom:1px solid var(--line)}
+.stack-row:last-child{border-bottom:0}
+.stack-row .lic{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;letter-spacing:-.01em}
+
+/* ---- COLOPHON (maker's note) ---- */
+.colophon-sec{background:var(--paper)}
+.colophon{max-width:760px;margin:0 auto}
+.col-h{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);
+  font-weight:600;margin:0 0 16px}
+.col-body{font-size:20px;line-height:1.62;color:var(--ink-2);margin:0;font-style:italic}
+.col-sign{margin:22px 0 0;font-family:var(--serif);font-size:19px;color:var(--ink);font-weight:600;
+  display:flex;flex-direction:column;gap:2px;font-style:normal}
+.col-role{font-family:var(--sans);font-size:13px;color:var(--muted);font-weight:500}
+
+/* ---- FINAL ---- */
+.final-sec{text-align:center;background:var(--ink-deep);color:#e7eaf0}
+.final-sec h2{font-size:clamp(26px,3.4vw,38px);color:#fff;max-width:20ch;margin:0 auto;letter-spacing:-.02em}
+.final-sec p{color:#aeb6c2;margin:16px auto 28px;font-size:15.5px}
+.final-sec .btn.primary{background:#fff;color:var(--ink)}
+.final-sec .btn.primary:hover{background:#e7eaf0;color:var(--ink);box-shadow:0 8px 22px -10px rgba(0,0,0,.5)}
+
+/* ---- footer ---- */
+.colofoot{background:var(--surface);border-top:1px solid var(--line-2);padding:28px 0}
+.foot-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.foot-brand{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.foot-brand .mark{width:20px;height:20px;color:var(--ink-2);flex:none}
+.foot-links{display:flex;gap:22px;flex-wrap:wrap}
+.foot-links a{color:var(--ink-2);font-size:13px;font-weight:500}
+
+/* ---- responsive ---- */
+@media (max-width:980px){
+  .open-grid{grid-template-columns:1fr;gap:34px}
+  .clauses{grid-template-columns:1fr;column-gap:0}
+}
+@media (max-width:860px){
+  section{padding:60px 0}
+  .entry-grid{grid-template-columns:1fr}
+  .apparatus{border-left:0;border-top:1px solid var(--line)}
+  .trace-overlay{display:none}
+  .masthead-nav{gap:16px}
+  .wm-sub{display:none}
+}
+@media (max-width:620px){
+  .wrap{padding:0 20px}
+  .masthead-nav a:not(.action){display:none}
+  .reg-row{grid-template-columns:52px 1fr;gap:14px}
+  .results thead th:first-child{width:auto}
+  .results th,.results td{padding:13px 12px;font-size:13.5px}
+  .results tbody th{font-size:14px}
+  .foot-inner{flex-direction:column;align-items:flex-start;gap:14px}
+  .specimen-actions{gap:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .btn,.source,.anchor sup{transition:none}
+}

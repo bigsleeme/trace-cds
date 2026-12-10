@@ -11,6 +11,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+from datetime import date as _date
 from typing import Any, Iterable
 
 from .chunking import chunk_text
@@ -116,6 +117,7 @@ def label_to_passages(label: dict[str, Any], drug: str | None = None) -> list[Pa
     url = DAILYMED_URL.format(set_id=set_id) if set_id else ""
     title = f"FDA label: {name}" + (f" ({brand})" if brand else "")
     date = _format_date(label.get("effective_time", ""))
+    retrieved = _date.today().isoformat()
 
     passages: list[Passage] = []
     for key, section in SECTIONS.items():
@@ -124,15 +126,16 @@ def label_to_passages(label: dict[str, Any], drug: str | None = None) -> list[Pa
                 passages.append(Passage(
                     passage_id=f"{name}:{key}:{i}:{j}", text=chunk, drug=name,
                     section=section, source_title=title, source_url=url,
-                    effective_date=date, publisher="FDA label (DailyMed)"))
+                    effective_date=date, tier=1, publisher="FDA label (DailyMed)",
+                    retrieved_date=retrieved))
         for i, html in enumerate(label.get(f"{key}_table", []) or []):
             md = html_table_to_markdown(html)
             if md:
                 passages.append(Passage(
                     passage_id=f"{name}:{key}_table:{i}", text=md, drug=name,
                     section=f"{section} (table)", source_title=title,
-                    source_url=url, effective_date=date, is_table=True,
-                    publisher="FDA label (DailyMed)"))
+                    source_url=url, effective_date=date, is_table=True, tier=1,
+                    publisher="FDA label (DailyMed)", retrieved_date=retrieved))
     return passages
 
 

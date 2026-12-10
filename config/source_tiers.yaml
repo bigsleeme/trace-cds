@@ -1,0 +1,121 @@
+# TraceCDS source trust tiers.
+#
+# Tiers are assigned BY CODE from the source domain. Models never assign or
+# change tiers. Any domain not listed here defaults to tier 5 (unverified).
+#
+# tier 1  Regulatory         FDA/EMA drug labeling & regulators. Can settle a claim alone.
+# tier 2  Clinical evidence  Trials, systematic reviews, guidelines, public-health authorities.
+# tier 3  Reference          NIH/NLM reference, RxNorm, clinical references, academic centers.
+# tier 4  Professional media Medical news and recognized professional/consumer drug sites.
+# tier 5  Unverified         Everything else (forums, social, blogs, wikis, vendors). DEFAULT.
+#
+# Matching is by registrable domain and any subdomain (host == d or host endswith "." + d).
+
+tiers:
+  1:
+    label: Regulatory
+    short: Regulatory
+    description: FDA/EMA drug labeling and regulatory agencies.
+    domains:
+      - fda.gov
+      - accessdata.fda.gov
+      - dailymed.nlm.nih.gov
+      - ema.europa.eu
+
+  2:
+    label: Clinical evidence
+    short: Clinical evidence
+    description: Peer-reviewed trials and reviews, trial registries, clinical guidelines, public-health authorities.
+    domains:
+      - pubmed.ncbi.nlm.nih.gov
+      - ncbi.nlm.nih.gov
+      - clinicaltrials.gov
+      - cochranelibrary.com
+      - nejm.org
+      - jamanetwork.com
+      - thelancet.com
+      - bmj.com
+      - annals.org
+      - ahajournals.org
+      - pediatrics.aappublications.org
+      - who.int
+      - cdc.gov
+      - nice.org.uk
+      - uspreventiveservicestaskforce.org
+      - ahrq.gov
+      # Guideline-issuing professional societies
+      - aafp.org
+      - idsociety.org
+      - acponline.org
+      - asco.org
+      - acog.org
+      - aap.org
+      - aad.org
+      - heart.org
+      - diabetes.org
+      - psychiatry.org
+
+  3:
+    label: Reference
+    short: Reference
+    description: NIH/NLM reference, RxNorm, recognized clinical references and academic medical centers.
+    domains:
+      - medlineplus.gov
+      - nih.gov
+      - nlm.nih.gov
+      - rxnav.nlm.nih.gov
+      - cancer.gov
+      - cms.gov
+      - hhs.gov
+      - va.gov
+      - health.mil
+      - samhsa.gov
+      - healthdata.gov
+      - canada.ca
+      - healthychildren.org
+      # Clinical references / academic medical centers
+      - mayoclinic.org
+      - clevelandclinic.org
+      - hopkinsmedicine.org
+      - mskcc.org
+      - mdanderson.org
+      - stanfordhealthcare.org
+      - massgeneral.org
+      - uptodate.com
+      - merckmanuals.com
+      - nhs.uk
+      - kidshealth.org
+      - childrenshospital.org
+      - chop.edu
+
+  4:
+    label: Professional media
+    short: Prof. media
+    description: Medical news and recognized professional or consumer drug-information sites (context only).
+    domains:
+      - drugs.com
+      - rxlist.com
+      - medscape.com
+      - webmd.com
+      - healthline.com
+      - goodrx.com
+      - verywellhealth.com
+      - medicalnewstoday.com
+      - pharmacytimes.com
+      - ashp.org
+      - statnews.com
+
+  # tier 5 is the default for any domain not listed above (forums, social media,
+  # personal blogs, wikis, vendors, AI-generated pages). Listed here only for docs.
+  5:
+    label: Unverified
+    short: Unverified
+    description: Forums, social media, blogs, wikis, vendors, and other unverified sources.
+    domains:
+      - reddit.com
+      - quora.com
+      - wikipedia.org
+      - facebook.com
+      - x.com
+      - twitter.com
+      - youtube.com
