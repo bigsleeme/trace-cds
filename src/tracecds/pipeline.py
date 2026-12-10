@@ -28,13 +28,14 @@ CRITERIA_NAMES = {
 
 class TraceCDS:
     def __init__(self, passages: list[Passage], generator=None, retriever=None,
-                 k: int = 5, min_score: float = 1.0, web=None) -> None:
+                 k: int = 5, min_score: float = 1.0, web=None, clinical=None) -> None:
         self.retriever = retriever or BM25Retriever(passages)
         self.generator = generator or ExtractiveGenerator()
         self.fallback = ExtractiveGenerator()
         self.k = k
         self.min_score = min_score
-        self.web = web  # a web.WebSearcher, or None
+        self.web = web            # a web.WebSearcher, or None
+        self.clinical = clinical  # a clinical.ClinicalEvidence, or None
 
     # --------------------------------------------------------------- public API
 
@@ -48,6 +49,9 @@ class TraceCDS:
             return ans
         if mode == "web":
             return self._ask_web(question, decision, context)
+        if mode == "clinical":
+            drugs = self.retriever.mentioned_drugs(question)
+            return self._ask_clinical(question, decision, drugs, context)
         ans = self._ask_labels(question, decision, context)
         if mode == "auto" and ans.status == "abstained" and self.web is not None:
             web_ans = self._ask_web(question, decision, context)
@@ -175,9 +179,31 @@ class TraceCDS:
             return self._abstain(question, "The pages found do not address this question.")
         return self._answer(question, hits, decision, web=True, context=context)
 
+    def _ask_clinical(self, question: str, decision, drugs=None, context: str = "") -> Answer:
+        """Answer from live clinical-evidence connectors (PubMed, ClinicalTrials.gov,
+        RxNorm). Passages are tier 2-3, so they are not flagged as non-approved, but
+        the answer is still beyond FDA labeling and is noted as such."""
+        if self.clinical is None:
+            return self._abstain(question, "Clinical-evidence sources are not configured.")
+        try:
+            passages = self.clinical.passages_for(question, drugs or [])
+        except Exception as exc:  # noqa: BLE001 -- best-effort
+            return self._abstain(question, f"Clinical-evidence lookup failed: {exc}")
+        if not passages:
+            return self._abstain(question, "No clinical-evidence sources were found for this question.")
+        retriever = BM25Retriever(passages)
+        hits = [(p, s) for p, s in retriever.search(question, k=self.k) if s > 0]
+        if not hits:
+            return self._abstain(question, "The clinical-evidence sources found do not address this question.")
+        note = ("This answer draws on peer-reviewed literature and trial registries (PubMed, "
+                "ClinicalTrials.gov) and/or RxNorm, not FDA drug labeling; a registered trial is "
+                "not by itself evidence of efficacy. Verify against the primary source.")
+        return self._answer(question, hits, decision, web=True, context=context, source_note=note)
+
     # ------------------------------------------------------------------ answer
 
-    def _answer(self, question: str, hits, decision, web: bool = False, context: str = "") -> Answer:
+    def _answer(self, question: str, hits, decision, web: bool = False, context: str = "",
+                source_note: str = "") -> Answer:
         passages = [p for p, _ in hits]
         sources = dict(enumerate(passages, 1))
         statements, removed = self._verified(self.generator, question, passages, sources, context)
@@ -193,7 +219,7 @@ class TraceCDS:
         ans = Answer(question, "answered", statements=statements, removed_statements=removed)
         ans.citations = [Citation(f"S{n}", sources[n], score=hits[n - 1][1]) for n in used]
         ans.warnings = self._trust_warnings(ans)
-        ans.limitations = self._limitations(ans, decision.patient_specific, web)
+        ans.limitations = self._limitations(ans, decision.patient_specific, web, source_note)
         ans.criteria = self._criteria(ans)
         return ans
 
@@ -251,12 +277,16 @@ class TraceCDS:
         return warnings
 
     @staticmethod
-    def _limitations(ans: Answer, patient_specific: bool, web: bool) -> list[str]:
+    def _limitations(ans: Answer, patient_specific: bool, web: bool, source_note: str = "") -> list[str]:
         notes = []
         if web:
-            notes.append("This answer is not grounded in FDA drug labeling; it comes from a web search and "
-                         "falls outside TraceCDS's FDA-label verification guarantee.")
-            notes.append(f"Web sources were retrieved on {date.today().isoformat()}; pages can change or be removed.")
+            if source_note:
+                notes.append(source_note)
+            else:
+                notes.append("This answer is not grounded in FDA drug labeling; it comes from a web search and "
+                             "falls outside TraceCDS's FDA-label verification guarantee.")
+            notes.append(f"Non-label sources were retrieved on {date.today().isoformat()}; "
+                         "pages and records can change or be removed.")
         if any(c.passage.drug for c in ans.citations):
             notes.append("Label information may not reflect newer evidence or guidelines.")
             dates = sorted({c.passage.effective_date for c in ans.citations if c.passage.effective_date})

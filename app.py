@@ -39,6 +39,7 @@ from tracecds.sources import build_corpus, label_to_passages, load_corpus, save_
 from tracecds.text import content_tokens  # noqa: E402
 from tracecds.trust import tier_meta  # noqa: E402
 from tracecds.web import WebSearcher  # noqa: E402
+from tracecds.clinical import ClinicalEvidence  # noqa: E402
 
 HERE = Path(__file__).parent
 CHAT_DIR = HERE / "chat"
@@ -83,6 +84,12 @@ PASSAGES = load_or_build()
 RETRIEVER = build_retriever(PASSAGES)
 _WEB = WebSearcher()
 WEB_AVAILABLE = _WEB.available()
+# Clinical-evidence connectors (PubMed, ClinicalTrials.gov, RxNorm). Keyless and
+# best-effort: constructed unconditionally (no import-time ping), so a slow or
+# down service never disables the capability for the whole process lifetime.
+_CLINICAL = ClinicalEvidence(ncbi_api_key=os.getenv("NCBI_API_KEY") or None)
+CLINICAL_AVAILABLE = os.getenv("TRACECDS_DISABLE_CLINICAL", "") not in ("1", "true", "yes")
+_clinical = _CLINICAL if CLINICAL_AVAILABLE else None
 
 # The LLM writes a real answer synthesized from the retrieved sources (still
 # verified against them, with directive language stripped -- see guardrails.py).
@@ -91,7 +98,8 @@ LLM_MODELS = {"Written answer": os.getenv("TRACECDS_MODEL", "qwen2.5:7b-instruct
 _LLM = LLMGenerator()
 LLM_AVAILABLE = _LLM.available()
 
-EXTRACTIVE = TraceCDS(PASSAGES, retriever=RETRIEVER, web=_WEB if WEB_AVAILABLE else None)
+EXTRACTIVE = TraceCDS(PASSAGES, retriever=RETRIEVER, web=_WEB if WEB_AVAILABLE else None,
+                      clinical=_clinical)
 
 EXTRACTIVE_MODE = "Quoted from label"
 LLM_MODE = "Written answer"
@@ -99,7 +107,7 @@ SYSTEMS = {}
 if LLM_AVAILABLE:
     # Synthesis benefits from a wider, product-diverse source set (see pipeline._diversify).
     SYSTEMS[LLM_MODE] = TraceCDS(PASSAGES, generator=_LLM, retriever=RETRIEVER,
-                                 web=_WEB if WEB_AVAILABLE else None, k=8)
+                                 web=_WEB if WEB_AVAILABLE else None, clinical=_clinical, k=8)
 SYSTEMS[EXTRACTIVE_MODE] = EXTRACTIVE
 ANSWER_MODES = list(SYSTEMS.keys())
 DEFAULT_ANSWER_MODE = ANSWER_MODES[0]
@@ -354,6 +362,15 @@ def run_query(answer_mode: str, question: str, source_mode: str, context: str = 
     ans = system.ask(question[:500], mode="labels", context=context)
     if ans.status in ("answered", "blocked"):
         return ans
+
+    # In "FDA labels, then web" (auto) mode, fall through tiers before general web:
+    # clinical evidence (PubMed / ClinicalTrials.gov / RxNorm, tier 2-3) first, then web.
+    if smode == "auto" and system.clinical is not None:
+        clin = system.ask(question[:500], mode="clinical", context=context)
+        if clin.status == "answered":
+            clin.limitations.insert(0, "Not covered by indexed or on-demand FDA labels, so "
+                                       "clinical-evidence sources were searched.")
+            return clin
 
     # still nothing -> web, only in "labels, then web" (auto) mode
     if smode == "auto" and system.web is not None:

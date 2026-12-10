@@ -1,3 +1,6 @@
 fastapi>=0.110
 uvicorn>=0.27
 pydantic>=2
+# Editable source-tier config (config/source_tiers.yaml). trust.py falls back to a
+# built-in map if this is missing, so it is effectively optional.
+PyYAML>=6

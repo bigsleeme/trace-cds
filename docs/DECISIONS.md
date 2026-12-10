@@ -83,5 +83,34 @@ Changes:
 Verified live: label answers show tier-1 Regulatory; web-only answers show tier-2 Clinical
 evidence; hover descriptions present. Service healthy, web+llm available.
 
-**Next:** Increment 2 — new source connectors (PubMed E-utilities, ClinicalTrials.gov,
-RxNorm, EMA) ingested as tiered passages.
+### 2026-12-10 — Increment 2: clinical-evidence connectors ✅ DONE
+New `src/tracecds/clinical.py` with `ClinicalEvidence`:
+- **PubMed** (E-utilities esearch + efetch XML) → tier 2 passages with abstracts + PMID links.
+- **ClinicalTrials.gov** (API v2) → tier 2 passages (title, status, conditions, interventions, summary).
+- **RxNorm / RxNav** → one tier 3 normalization passage (ingredient, brands, dose forms).
+- Keyless; optional `NCBI_API_KEY`. Network I/O behind `_fetch_text`/`_fetch_json` for tests.
+- **Best-effort by design:** no import-time ping (avoids the "capability disabled at startup"
+  class of bug); any connector failure yields no passages instead of raising.
+
+Wiring:
+- `TraceCDS(..., clinical=...)`; new public `ask(mode="clinical")` and `_ask_clinical`.
+- `app.py` auto path now falls through **labels → clinical evidence → web** (clinical is more
+  authoritative than general web). `TRACECDS_DISABLE_CLINICAL=1` turns it off.
+- `_answer`/`_limitations` take a `source_note` so clinical answers carry an accurate caveat
+  (peer-reviewed/trial-registry, "a registered trial is not evidence of efficacy").
+- Tier 2 maps to legacy "approved", so clinical evidence is NOT flagged as non-approved, but
+  the answer is still marked as beyond FDA labeling.
+
+Tests: `tests/test_clinical.py` (stubbed HTTP) — PubMed/trials/RxNorm parsing, resilience,
+pipeline clinical mode. Live smoke test against the real APIs passed. **33 passed, 3 skipped.**
+Verified live: a psilocybin/TRD question (no FDA label) answered from 10 PubMed sources with
+tier-2 badges and the clinical caveat.
+
+**EMA deferred (D7):** EMA has no free openFDA-equivalent JSON API; its product information is
+PDF/HTML per-medicine. Adding it means scraping EMA medicine pages — out of scope for this
+increment. Noted here per the plan's "pick the closest alternative / record it" rule.
+
+**Next:** Increment 3 — verdict + confidence layer (single-model), rendering supported claims,
+conflicts, unverified claims, and a code-computed confidence score.
+
+Added deps/vars: `PyYAML>=6` (requirements.txt); `NCBI_API_KEY`, `TRACECDS_DISABLE_CLINICAL` (.env.example).
