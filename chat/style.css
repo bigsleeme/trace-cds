@@ -153,10 +153,11 @@ a:hover{text-decoration:underline}
 .warn-line.stop{background:rgba(239,110,90,.13);border-left:3px solid var(--stop)}
 /* Verdict + confidence banner (code-computed from source tier; see verdict.py) */
 .verdict{border:1px solid var(--border);background:var(--raised);border-radius:11px;
-  padding:12px 14px;margin:0 0 14px;border-left:3px solid var(--muted)}
-.verdict-high{border-left-color:var(--ok)}
-.verdict-moderate{border-left-color:var(--warn)}
-.verdict-low{border-left-color:var(--stop)}
+  padding:12px 14px;margin:0 0 14px}
+/* Confidence is signalled by the pill; the card border just picks up a faint tint. */
+.verdict-high{border-color:rgba(108,201,143,.32)}
+.verdict-moderate{border-color:rgba(224,173,76,.32)}
+.verdict-low{border-color:rgba(239,110,90,.32)}
 .verdict-top{display:flex;align-items:center;gap:10px;margin-bottom:7px}
 .verdict-tag{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .conf{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;cursor:help}
