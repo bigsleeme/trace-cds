@@ -15,8 +15,9 @@ from .generate import ExtractiveGenerator
 from .guardrails import check_input, check_statement
 from .retrieval import BM25Retriever
 from .schema import Answer, Citation, CriterionCheck, Passage
+from .diagram import claims_mermaid
 from .text import content_tokens
-from .trust import LABELS
+from .trust import LABELS, tier_meta
 from .verdict import build_verdict
 
 CRITERIA_NAMES = {
@@ -224,6 +225,10 @@ class TraceCDS:
         ans.limitations = self._limitations(ans, decision.patient_specific, web, source_note)
         ans.criteria = self._criteria(ans)
         ans.verdict = build_verdict(stmt_cites, sources)
+        cite_dicts = [{"label": c.label, "tier": c.passage.tier,
+                       "tier_label": tier_meta(c.passage.tier)["label"],
+                       "source_url": c.passage.source_url} for c in ans.citations]
+        ans.verdict.diagram = claims_mermaid(ans.verdict.to_dict(), cite_dicts)
         return ans
 
     # ------------------------------------------------------------------ helpers

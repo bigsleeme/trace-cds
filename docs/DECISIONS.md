@@ -174,3 +174,38 @@ Verified live: all 7 formats download (BibTeX well-formed, DOCX/XLSX valid Offic
 export menu renders; `POST /api/export` → 200; no console errors.
 
 **Next:** Increment 5 — diagrams (Mermaid built only from supported claims), per D6/Phase 4.
+
+### 2026-12-11 — Increment 5: provenance diagrams (Mermaid) ✅ DONE
+Plan Phase 4 is large (Mermaid, Cytoscape, RDKit, Graphviz, ECharts, 3Dmol, Mol*). The piece
+that is **deterministic and fully traceable** — and so safe under the project's truthfulness
+constraint — is a **provenance flowchart** built strictly from the already-supported claims:
+verdict → each supported claim → its sources (tier-coloured, linking out). "Diagrams are built
+only from supported claims, each node links to its source" is satisfied literally and in code.
+
+New `src/tracecds/diagram.py`:
+- `claims_mermaid(verdict, citations)` → Mermaid `flowchart TD`. Supported claims only; a claim
+  with no resolvable source is skipped; unverified (tier 4-5) claims never appear.
+- Source nodes link via `click … "<url>" _blank`; URLs are **validated to http/https in code**
+  so a rendered click can't carry a `javascript:` URL. Labels are sanitized (strip `[S#]`, tags,
+  quotes, truncate). Tier colour ramp matches the UI.
+- `""` when there's nothing to draw.
+
+Wiring:
+- `Verdict.diagram` + `to_dict()["diagram_mermaid"]`; populated in `pipeline._answer` from the
+  verdict + citation URLs/tiers. V1 API `V1Verdict.diagram_mermaid`.
+- Markdown export embeds a ```mermaid block.
+- Chat UI: collapsible "Provenance diagram" panel; Mermaid is **lazy-loaded from jsDelivr**
+  (`mermaid@11` ESM) only when the panel is first opened (pages without an opened diagram never
+  fetch the bundle); graceful fallback text if it can't render. `app.js?v=6`, `style.css?v=11`.
+
+**Deferred (documented):** mechanism-of-action / dosing-timeline flowcharts (need an LLM step we
+can't yet verify claim-by-claim), interaction **severity networks** (Cytoscape — needs severity
+extraction), **chemical structures** (RDKit/PubChem) and **3D viewers** (3Dmol/Mol*/PDB) — all
+need chemical-data connectors (PubChem CID / PDB) that are their own effort. ECharts adverse-event
+charts need the openFDA FAERS endpoint. These come after the core answer pipeline is complete.
+
+Tests: `tests/test_diagram.py` (6) — supported-only, clickable validated URLs, javascript: URL
+rejected, empty cases, label sanitization, pipeline populates diagram. **54 passed, 3 skipped.**
+Verified live: isotretinoin/metformin answers render the flowchart in-panel; no console errors.
+
+**Next:** Increment 6 — document upload (plan Phase 6).

@@ -209,6 +209,12 @@ def answer_html(ans: Answer) -> str:
         src.append("</div>")
         body.append("".join(src))
 
+    if v is not None and getattr(v, "diagram", ""):
+        body.append(
+            '<details class="diagram-details"><summary>Provenance diagram</summary>'
+            '<div class="mermaid-box"><div class="mermaid">'
+            f'{html.escape(v.diagram)}</div></div></details>')
+
     passed = sum(1 for c in ans.criteria if c.passed)
     total = len(ans.criteria)
     if ans.criteria:
@@ -514,6 +520,7 @@ class V1Verdict(BaseModel):
     unverified_claims: list[V1Claim] = Field(default_factory=list,
                                              description="Claims resting only on tier 4-5 sources.")
     conflicts: list[dict] = Field(default_factory=list, description="Detected source disagreements.")
+    diagram_mermaid: str = Field("", description="Mermaid provenance flowchart built from supported claims.")
 
 
 class V1AskResponse(BaseModel):

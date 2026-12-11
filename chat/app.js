@@ -311,6 +311,43 @@ function addBotMessage(htmlStr, data) {
   const body = botRow();
   body.innerHTML = htmlStr;
   if (data && data.status === "answered") addAnswerActions(body, data);
+  wireDiagram(body);
+}
+
+// -------------------------------------------------------------- mermaid diagrams
+let _mermaidPromise = null;
+function loadMermaid() {
+  if (_mermaidPromise) return _mermaidPromise;
+  _mermaidPromise = import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs")
+    .then((m) => {
+      const mermaid = m.default;
+      mermaid.initialize({ startOnLoad: false, securityLevel: "loose", theme: "dark" });
+      return mermaid;
+    });
+  return _mermaidPromise;
+}
+
+// Render the diagram lazily, only when the <details> is first opened (so pages
+// without an opened diagram never load the Mermaid bundle, and a closed/zero-width
+// container doesn't render blank).
+function wireDiagram(body) {
+  const det = body.querySelector(".diagram-details");
+  if (!det) return;
+  const el = det.querySelector(".mermaid");
+  if (!el) return;
+  let done = false;
+  det.addEventListener("toggle", () => {
+    if (!det.open || done) return;
+    done = true;
+    loadMermaid()
+      .then((mermaid) => mermaid.run({ nodes: [el] }))
+      .catch(() => {
+        done = false; // allow a retry on next open
+        el.insertAdjacentHTML("afterend",
+          '<p class="muted diagram-fallback">Diagram could not be rendered here; ' +
+          "the Mermaid source is included in the Markdown export.</p>");
+      });
+  });
 }
 
 // -------------------------------------------------------------- export / share

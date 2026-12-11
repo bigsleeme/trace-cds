@@ -187,6 +187,16 @@ a:hover{text-decoration:underline}
 .export-item{display:block;width:100%;text-align:left;background:none;border:none;
   color:var(--ink-dim);font:inherit;font-size:.82rem;padding:7px 10px;border-radius:7px;cursor:pointer}
 .export-item:hover{background:var(--hover);color:var(--ink)}
+/* Provenance diagram (Mermaid), lazily rendered on open */
+.diagram-details{margin-top:16px;border-top:1px solid var(--border-soft);padding-top:12px}
+.diagram-details summary{cursor:pointer;color:var(--muted);font-size:.82rem;list-style:none}
+.diagram-details summary::-webkit-details-marker{display:none}
+.diagram-details summary::before{content:"▸ ";color:var(--muted)}
+.diagram-details[open] summary::before{content:"▾ "}
+.mermaid-box{margin-top:12px;overflow-x:auto;background:var(--bg);border:1px solid var(--border-soft);
+  border-radius:10px;padding:12px}
+.mermaid{font-size:.85rem}
+.diagram-fallback{margin-top:8px;font-size:.82rem}
 .src-block{border-top:1px solid var(--border-soft);margin-top:18px;padding-top:13px}
 .src-block h4{margin:0 0 9px;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .src-item{font-size:.86rem;margin:8px 0;line-height:1.55;color:var(--ink-dim)}

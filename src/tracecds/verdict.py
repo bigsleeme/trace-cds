@@ -62,6 +62,7 @@ class Verdict:
     claims: list[ClaimVerdict] = field(default_factory=list)
     unverified_claims: list[ClaimVerdict] = field(default_factory=list)
     conflicts: list[dict] = field(default_factory=list)
+    diagram: str = ""  # Mermaid provenance flowchart (built from supported claims)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -72,6 +73,7 @@ class Verdict:
             "claims": [c.to_dict() for c in self.claims],
             "unverified_claims": [c.to_dict() for c in self.unverified_claims],
             "conflicts": self.conflicts,
+            "diagram_mermaid": self.diagram,
         }
 
 

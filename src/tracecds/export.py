@@ -98,6 +98,12 @@ def to_markdown(ans: dict) -> str:
                        f"({src}, tier {c.get('tier')} {c.get('tier_label','')})")
         out.append("")
 
+    if v and v.get("diagram_mermaid"):
+        out.append("## Provenance diagram\n")
+        out.append("```mermaid")
+        out.append(v["diagram_mermaid"])
+        out.append("```\n")
+
     cites = _citations(ans)
     if cites:
         out.append("## Sources\n")
