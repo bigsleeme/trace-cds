@@ -151,6 +151,27 @@ a:hover{text-decoration:underline}
 .warn-line{border-radius:9px;padding:10px 14px;margin:0 0 14px;font-size:.9em;line-height:1.5}
 .warn-line.warn{background:rgba(224,173,76,.12);border-left:3px solid var(--warn)}
 .warn-line.stop{background:rgba(239,110,90,.13);border-left:3px solid var(--stop)}
+/* Verdict + confidence banner (code-computed from source tier; see verdict.py) */
+.verdict{border:1px solid var(--border);background:var(--raised);border-radius:11px;
+  padding:12px 14px;margin:0 0 14px;border-left:3px solid var(--muted)}
+.verdict-high{border-left-color:var(--ok)}
+.verdict-moderate{border-left-color:var(--warn)}
+.verdict-low{border-left-color:var(--stop)}
+.verdict-top{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.verdict-tag{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.conf{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;cursor:help}
+.conf-high{color:var(--ok);border:1px solid rgba(108,201,143,.55)}
+.conf-moderate{color:var(--warn);border:1px solid rgba(224,173,76,.55)}
+.conf-low{color:var(--stop);border:1px solid rgba(239,110,90,.55)}
+.verdict-summary{font-size:1rem;line-height:1.55;color:var(--ink);font-weight:500}
+.verdict-basis{margin-top:5px;font-size:.76rem;line-height:1.45}
+.uv-block,.conflict-block{border-top:1px solid var(--border-soft);margin-top:16px;padding-top:12px}
+.uv-block h4,.conflict-block h4{margin:0 0 7px;font-size:.7rem;color:var(--warn);
+  text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.conflict-block h4{color:var(--stop)}
+.uv-block ul,.conflict-block ul{margin:0;padding-left:18px}
+.uv-block li,.conflict-block li{font-size:.86rem;line-height:1.55;color:var(--ink-dim);margin:5px 0}
+.uv-src{color:var(--muted);font-size:.8rem;white-space:nowrap}
 .src-block{border-top:1px solid var(--border-soft);margin-top:18px;padding-top:13px}
 .src-block h4{margin:0 0 9px;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .src-item{font-size:.86rem;margin:8px 0;line-height:1.55;color:var(--ink-dim)}

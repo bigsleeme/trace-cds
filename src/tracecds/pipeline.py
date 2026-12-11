@@ -17,6 +17,7 @@ from .retrieval import BM25Retriever
 from .schema import Answer, Citation, CriterionCheck, Passage
 from .text import content_tokens
 from .trust import LABELS
+from .verdict import build_verdict
 
 CRITERIA_NAMES = {
     1: "No analysis of medical images or signals",
@@ -215,12 +216,14 @@ class TraceCDS:
             ans.removed_statements = removed
             return ans
 
-        used = sorted({n for s in statements for n in check_statement(s, sources).cited})
+        stmt_cites = [(s, sorted(check_statement(s, sources).cited)) for s in statements]
+        used = sorted({n for _, cited in stmt_cites for n in cited})
         ans = Answer(question, "answered", statements=statements, removed_statements=removed)
         ans.citations = [Citation(f"S{n}", sources[n], score=hits[n - 1][1]) for n in used]
         ans.warnings = self._trust_warnings(ans)
         ans.limitations = self._limitations(ans, decision.patient_specific, web, source_note)
         ans.criteria = self._criteria(ans)
+        ans.verdict = build_verdict(stmt_cites, sources)
         return ans
 
     # ------------------------------------------------------------------ helpers
@@ -337,6 +340,11 @@ def render(ans: Answer) -> str:
     out = [f"Q: {ans.question}", ""]
     if ans.status != "answered":
         out.append(f"[{ans.status.upper()}] {ans.message}")
+    if ans.verdict is not None and ans.verdict.summary:
+        v = ans.verdict
+        out.append(f"VERDICT ({v.confidence} confidence, {v.confidence_score}/100): {v.summary}")
+        out.append(f"  basis: {v.basis}")
+        out.append("")
     for w in ans.warnings:
         out.append(f"!! {w}")
     if ans.warnings:

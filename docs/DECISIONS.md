@@ -110,7 +110,39 @@ tier-2 badges and the clinical caveat.
 PDF/HTML per-medicine. Adding it means scraping EMA medicine pages — out of scope for this
 increment. Noted here per the plan's "pick the closest alternative / record it" rule.
 
-**Next:** Increment 3 — verdict + confidence layer (single-model), rendering supported claims,
-conflicts, unverified claims, and a code-computed confidence score.
-
 Added deps/vars: `PyYAML>=6` (requirements.txt); `NCBI_API_KEY`, `TRACECDS_DISABLE_CLINICAL` (.env.example).
+
+### 2026-12-10 — Increment 3: verdict + confidence layer (single-model) ✅ DONE
+Per owner decision Q1 (single model + verdict layer, no ensemble), the verdict is **computed
+in code** from statements that already passed the pipeline's entailment + citation checks — no
+extra LLM call, no new claim introduced. Deterministic and reproducible (the EB-2 "documentable"
+property: the same answer always scores the same).
+
+New `src/tracecds/verdict.py`:
+- `Verdict` / `ClaimVerdict` dataclasses + pure `build_verdict(stmt_cites, sources)`.
+- Each verified statement → a claim tagged with its **best (lowest) supporting tier**. Tier 1–3
+  → `supported`; tier 4–5 → `unverified` (surfaced in a separate panel).
+- `summary` = the first supported claim verbatim (a verified statement, never newly written).
+- `confidence_score` (0–100): `0.6·weight(best) + 0.4·weight(worst)` + corroboration bonus
+  (≥3 distinct sources +8, 2 +4) − 8 if any unverified claim. Bands: ≥80 high, ≥55 moderate, else low.
+- `basis` string explains the score in plain language (shown as the pill tooltip).
+
+Wiring:
+- `pipeline._answer` computes per-statement citations once and attaches `ans.verdict`.
+- `schema.Answer.verdict` + `to_dict()` serialization; `pipeline.render` shows a verdict line.
+- `app.py`: verdict banner (confidence-coloured left border + pill + summary + basis),
+  "Not confirmed by an authoritative source" panel for unverified claims, conflicts panel
+  (renders only when non-empty). V1 API gains `V1Verdict` / `V1Claim` and `verdict` on the response.
+- `chat/style.css`: `.verdict`, `.conf-*`, `.uv-block`, `.conflict-block`; bumped `style.css?v=8`.
+
+Tests: `tests/test_verdict.py` (6) — tier→status, confidence bands, best-tier dominance,
+determinism, empty case, pipeline attaches verdict + API round-trip. **39 passed, 3 skipped.**
+Verified live: metformin/sertraline label answers show a green "High confidence · 100/100"
+banner; psilocybin clinical answer scores high on 7 corroborating tier-2 sources. No console errors.
+
+**Conflicts panel is wired but not yet populated** — reliable code-only conflict detection
+(numeric/directional disagreement between sources) is deferred; tier-spread caveats are already
+covered by `warnings`. The `models_agreeing` field is omitted in the single-model config (returns
+when the ensemble lands behind `TRACECDS_ENSEMBLE`, D3).
+
+**Next:** Increment 4 — exports (copy-with-citations now; PDF/DOCX/CSV/BibTeX next), per D6.

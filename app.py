@@ -134,6 +134,20 @@ def answer_html(ans: Answer) -> str:
     The frontend wraps this with the avatar and message container."""
     body = []
 
+    v = ans.verdict
+    if v is not None and v.summary:
+        label = {"high": "High", "moderate": "Moderate", "low": "Low"}.get(v.confidence, "Low")
+        body.append(
+            f'<div class="verdict verdict-{html.escape(v.confidence)}">'
+            f'<div class="verdict-top">'
+            f'<span class="verdict-tag">Verdict</span>'
+            f'<span class="conf conf-{html.escape(v.confidence)}" '
+            f'title="{html.escape(v.basis)}">{label} confidence · {int(v.confidence_score)}/100</span>'
+            f'</div>'
+            f'<div class="verdict-summary">{_linkify(v.summary)}</div>'
+            f'<div class="verdict-basis muted">{html.escape(v.basis)}</div>'
+            f'</div>')
+
     for w in ans.warnings:
         cls = "stop" if "NOT approved" in w else "warn"
         body.append(f'<div class="warn-line {cls}">⚠ Source check: {html.escape(w)}</div>')
@@ -142,6 +156,24 @@ def answer_html(ans: Answer) -> str:
         body.append("".join(f"<p>{_linkify(s)}</p>" for s in ans.statements))
     elif ans.message:
         body.append(f'<p class="muted">{html.escape(ans.message)}</p>')
+
+    if v is not None and v.unverified_claims:
+        items = "".join(
+            f'<li>{_linkify(c.text)} '
+            f'<span class="uv-src">({", ".join(html.escape(s) for s in c.sources)}, '
+            f'tier {int(c.tier)} {html.escape(c.tier_label)})</span></li>'
+            for c in v.unverified_claims)
+        body.append(
+            '<div class="uv-block"><h4>Not confirmed by an authoritative source</h4>'
+            f'<ul>{items}</ul></div>')
+
+    if v is not None and v.conflicts:
+        rows = "".join(
+            f'<li><b>{html.escape(str(cf.get("topic", "")))}</b>: '
+            f'{html.escape(", ".join(cf.get("side_a", [])))} vs '
+            f'{html.escape(", ".join(cf.get("side_b", [])))}</li>'
+            for cf in v.conflicts)
+        body.append(f'<div class="conflict-block"><h4>Sources disagree</h4><ul>{rows}</ul></div>')
 
     if ans.citations:
         src = ['<div class="src-block"><h4>Sources</h4>']
@@ -449,6 +481,25 @@ class V1Criterion(BaseModel):
     detail: str
 
 
+class V1Claim(BaseModel):
+    text: str
+    sources: list[str] = Field(default_factory=list, description="Citation labels, e.g. [\"S1\", \"S3\"].")
+    tier: int = Field(5, description="Best (lowest) supporting tier, 1-5.")
+    tier_label: str = ""
+    status: str = Field("supported", description="supported | unverified")
+
+
+class V1Verdict(BaseModel):
+    summary: str = Field("", description="Plain-language verdict (a verified statement, not newly written).")
+    confidence: str = Field("low", description="high | moderate | low")
+    confidence_score: int = Field(0, description="Deterministic 0-100 score from source tier + corroboration.")
+    basis: str = Field("", description="Why the score is what it is.")
+    claims: list[V1Claim] = Field(default_factory=list, description="Supported claims (tier 1-3).")
+    unverified_claims: list[V1Claim] = Field(default_factory=list,
+                                             description="Claims resting only on tier 4-5 sources.")
+    conflicts: list[dict] = Field(default_factory=list, description="Detected source disagreements.")
+
+
 class V1AskResponse(BaseModel):
     status: str = Field(..., description="answered | abstained | blocked")
     question: str = Field(..., description="The question as received.")
@@ -462,6 +513,7 @@ class V1AskResponse(BaseModel):
     limitations: list[str]
     warnings: list[str]
     removed_statements: list[dict]
+    verdict: V1Verdict | None = None
 
 
 # ----- internal endpoints used by the web chat (same origin, no key) -----

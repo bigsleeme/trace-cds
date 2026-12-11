@@ -70,6 +70,7 @@ class Answer:
     removed_statements: list[dict[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     message: str = ""
+    verdict: Any = None  # verdict.Verdict | None -- plain-language verdict + confidence
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -86,4 +87,5 @@ class Answer:
             "warnings": self.warnings,
             "criteria": [asdict(c) for c in self.criteria],
             "removed_statements": self.removed_statements,
+            "verdict": self.verdict.to_dict() if self.verdict is not None else None,
         }
