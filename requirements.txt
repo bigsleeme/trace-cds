@@ -4,3 +4,8 @@ pydantic>=2
 # Editable source-tier config (config/source_tiers.yaml). trust.py falls back to a
 # built-in map if this is missing, so it is effectively optional.
 PyYAML>=6
+# Answer exports. Text exports (Markdown/JSON/CSV/BibTeX/RIS) are stdlib-only; these
+# add Word (.docx) and Excel (.xlsx). Pure-Python, no system libraries. Optional:
+# export.py raises ExportUnavailable and the API 501s cleanly if they're missing.
+python-docx>=1.1
+openpyxl>=3.1

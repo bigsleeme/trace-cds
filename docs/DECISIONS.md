@@ -146,3 +146,31 @@ covered by `warnings`. The `models_agreeing` field is omitted in the single-mode
 when the ensemble lands behind `TRACECDS_ENSEMBLE`, D3).
 
 **Next:** Increment 4 — exports (copy-with-citations now; PDF/DOCX/CSV/BibTeX next), per D6.
+
+### 2026-12-11 — Increment 4: answer exports ✅ DONE
+New `src/tracecds/export.py` turns an `Answer.to_dict()` into shareable/citable files. Every
+export carries the verdict + confidence, claims, full source list with tier + link, a
+generated-on date, and the research-use disclaimer.
+- **Text formats (stdlib only):** Markdown, JSON, CSV (sources with tiers), **BibTeX**, **RIS**
+  (the last two for Zotero/Mendeley — the headline value for the research-practitioner audience).
+- **Office formats (pure-Python, optional):** **DOCX** (python-docx), **XLSX** (openpyxl —
+  3 sheets: Claims, Sources, Meta). Lazy-imported; `render_export` raises `ExportUnavailable`
+  and the endpoint returns a clean 501 if the lib is missing. Both added to requirements.txt.
+- **PDF deliberately not server-rendered:** WeasyPrint needs system libs (cairo/pango) we won't
+  add to the live Mac service. Client-side browser print covers "Save as PDF" if needed. (Deferred.)
+
+Wiring:
+- `/api/ask` now also returns the structured `data` (`ans.to_dict()`) so the client can export
+  without re-running the (non-deterministic, web-touching) query.
+- New `POST /api/export` ({data, format}) streams the file with a tidy `tracecds-<slug>-<date>.<ext>`
+  filename. `/api/config` advertises `export_formats` (probes docx/xlsx availability once).
+- Chat UI: per-answer action bar — **Copy with citations** (client-side plain-text, clipboard with
+  execCommand fallback) + **Export ▾** menu; answer `data` is stored per message and persisted so
+  exports work on restored conversations too. `app.js?v=5`, `style.css?v=10`.
+
+Tests: `tests/test_export.py` (9) — md/json/csv/bibtex/ris content, docx/xlsx are valid OOXML
+(PK zip), dispatch + filename, unknown-format KeyError. **48 passed, 3 skipped.**
+Verified live: all 7 formats download (BibTeX well-formed, DOCX/XLSX valid Office files);
+export menu renders; `POST /api/export` → 200; no console errors.
+
+**Next:** Increment 5 — diagrams (Mermaid built only from supported claims), per D6/Phase 4.

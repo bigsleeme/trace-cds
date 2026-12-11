@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
 from fastapi import Depends, FastAPI, Header, HTTPException  # noqa: E402
-from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
@@ -40,6 +40,7 @@ from tracecds.text import content_tokens  # noqa: E402
 from tracecds.trust import tier_meta  # noqa: E402
 from tracecds.web import WebSearcher  # noqa: E402
 from tracecds.clinical import ClinicalEvidence  # noqa: E402
+from tracecds.export import ExportUnavailable, FORMATS, export_filename, render_export  # noqa: E402
 
 HERE = Path(__file__).parent
 CHAT_DIR = HERE / "chat"
@@ -111,6 +112,21 @@ if LLM_AVAILABLE:
 SYSTEMS[EXTRACTIVE_MODE] = EXTRACTIVE
 ANSWER_MODES = list(SYSTEMS.keys())
 DEFAULT_ANSWER_MODE = ANSWER_MODES[0]
+
+# Export formats offered to the UI. Text formats are always available (stdlib);
+# docx/xlsx depend on python-docx / openpyxl, probed once here so the UI can hide
+# them if the optional libs aren't installed (the endpoint still 501s cleanly).
+def _export_formats() -> list[str]:
+    fmts = ["markdown", "json", "csv", "bibtex", "ris"]
+    import importlib.util as _u
+    if _u.find_spec("docx"):
+        fmts.append("docx")
+    if _u.find_spec("openpyxl"):
+        fmts.append("xlsx")
+    return fmts
+
+
+EXPORT_FORMATS = _export_formats()
 
 SOURCE_MODES = {"FDA labels, then web": "auto", "FDA labels only": "labels", "Web only": "web"}
 SOURCE_CHOICES = list(SOURCE_MODES) if WEB_AVAILABLE else ["FDA labels only"]
@@ -532,6 +548,7 @@ def config() -> JSONResponse:
         "answer_modes": ANSWER_MODES, "default_answer_mode": DEFAULT_ANSWER_MODE,
         "source_modes": SOURCE_CHOICES, "default_source_mode": DEFAULT_SOURCE_MODE,
         "web_available": WEB_AVAILABLE, "llm_available": LLM_AVAILABLE,
+        "export_formats": EXPORT_FORMATS,
         "drugs": DRUG_LIST, "examples": EXAMPLES,
     })
 
@@ -545,7 +562,32 @@ def web_ask(req: AskRequest) -> JSONResponse:
     query = standalone_query(question, prior_qs)
     context = conversation_context(req.turns)
     ans = run_query(req.answer_mode, query, req.source_mode, context)
-    return JSONResponse({"html": answer_html(ans), "text": answer_text(ans), "status": ans.status})
+    return JSONResponse({"html": answer_html(ans), "text": answer_text(ans),
+                         "status": ans.status, "data": ans.to_dict()})
+
+
+class ExportRequest(BaseModel):
+    data: dict = Field(..., description="An answer object (as returned in /api/ask `data`).")
+    format: str = Field(..., description=f"One of {list(FORMATS)}.")
+
+
+def _export_response(data: dict, fmt: str) -> Response:
+    if fmt not in FORMATS:
+        raise HTTPException(400, f"format must be one of {list(FORMATS)}.")
+    try:
+        body, mime, _ = render_export(data, fmt)
+    except ExportUnavailable as exc:
+        raise HTTPException(501, str(exc))
+    filename = export_filename(data, fmt)
+    return Response(content=body, media_type=mime,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.post("/api/export", include_in_schema=False)
+def web_export(req: ExportRequest) -> Response:
+    if not isinstance(req.data, dict) or req.data.get("status") != "answered":
+        raise HTTPException(400, "Only answered responses can be exported.")
+    return _export_response(req.data, req.format)
 
 
 # ----- public v1 developer API (key required) -----

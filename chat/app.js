@@ -17,11 +17,24 @@ const state = {
   sourceMode: null,
   // Full conversation, source of truth for rendering + persistence.
   // user:      {role:"user", text}
-  // assistant: {role:"assistant", text, html}
+  // assistant: {role:"assistant", text, html, data}
   messages: [],
   activeId: null,
   busy: false,
+  exportFormats: [],
 };
+
+// Friendly labels for the export menu, in display order.
+const EXPORT_LABELS = {
+  markdown: "Markdown (.md)",
+  docx: "Word (.docx)",
+  xlsx: "Excel (.xlsx)",
+  csv: "Sources (.csv)",
+  bibtex: "BibTeX (.bib)",
+  ris: "RIS (.ris)",
+  json: "JSON (.json)",
+};
+const EXPORT_ORDER = ["markdown", "docx", "xlsx", "csv", "bibtex", "ris", "json"];
 
 // -------------------------------------------------------------- local storage
 function loadStore() {
@@ -124,7 +137,7 @@ function loadConversation(id) {
 
   state.messages.forEach((m) => {
     if (m.role === "user") addUserMessage(m.text);
-    else addBotMessage(m.html || `<p>${escapeHtml(m.text || "")}</p>`);
+    else addBotMessage(m.html || `<p>${escapeHtml(m.text || "")}</p>`, m.data);
   });
 
   app.classList.toggle("empty", state.messages.length === 0);
@@ -168,6 +181,7 @@ async function boot() {
   }
   state.answerMode = cfg.default_answer_mode;
   state.sourceMode = cfg.default_source_mode;
+  state.exportFormats = Array.isArray(cfg.export_formats) ? cfg.export_formats : [];
 
   $("ver").textContent = cfg.version ? "v" + cfg.version : "";
   $("home-link").href = cfg.home_url || "https://tracecds.com";
@@ -260,8 +274,8 @@ async function submit(text) {
 
   thinking.remove();
   const html = data.html || '<p class="muted">No response.</p>';
-  addBotMessage(html);
-  state.messages.push({ role: "assistant", text: data.text || "", html });
+  addBotMessage(html, data.data);
+  state.messages.push({ role: "assistant", text: data.text || "", html, data: data.data });
   persistCurrent();
   setBusy(false);
   scrollToBottom();
@@ -293,9 +307,149 @@ function addThinking() {
   return body.parentElement; // the row, so caller can .remove()
 }
 
-function addBotMessage(htmlStr) {
+function addBotMessage(htmlStr, data) {
   const body = botRow();
   body.innerHTML = htmlStr;
+  if (data && data.status === "answered") addAnswerActions(body, data);
+}
+
+// -------------------------------------------------------------- export / share
+function addAnswerActions(body, data) {
+  const bar = document.createElement("div");
+  bar.className = "answer-actions";
+
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "act-btn";
+  copy.textContent = "Copy with citations";
+  copy.onclick = () => copyAnswer(data, copy);
+  bar.appendChild(copy);
+
+  const formats = (state.exportFormats && state.exportFormats.length)
+    ? state.exportFormats : ["markdown", "csv", "bibtex", "ris", "json"];
+  if (formats.length) {
+    const wrap = document.createElement("div");
+    wrap.className = "export-wrap";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "act-btn";
+    toggle.textContent = "Export ▾";
+    const menu = document.createElement("div");
+    menu.className = "export-menu";
+    menu.hidden = true;
+
+    EXPORT_ORDER.filter((f) => formats.includes(f)).forEach((fmt) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "export-item";
+      item.textContent = EXPORT_LABELS[fmt] || fmt;
+      item.onclick = () => { menu.hidden = true; downloadExport(data, fmt, item); };
+      menu.appendChild(item);
+    });
+
+    toggle.onclick = (e) => {
+      e.stopPropagation();
+      const open = menu.hidden;
+      document.querySelectorAll(".export-menu").forEach((m) => (m.hidden = true));
+      menu.hidden = !open;
+    };
+    wrap.appendChild(toggle);
+    wrap.appendChild(menu);
+    bar.appendChild(wrap);
+  }
+
+  body.appendChild(bar);
+}
+
+// Close any open export menu on an outside click.
+document.addEventListener("click", () => {
+  document.querySelectorAll(".export-menu").forEach((m) => (m.hidden = true));
+});
+
+function answerToText(data) {
+  const lines = [];
+  if (data.question) lines.push("Q: " + data.question, "");
+  const v = data.verdict;
+  if (v && v.summary) {
+    lines.push(`Verdict (${v.confidence} confidence, ${v.confidence_score}/100): ` +
+      v.summary.replace(/\s*\[S\d+\]/g, ""));
+    lines.push("");
+  }
+  (data.statements || []).forEach((s) => lines.push("- " + s));
+  const cites = data.citations || [];
+  if (cites.length) {
+    lines.push("", "Sources:");
+    cites.forEach((c) => {
+      let where = c.source_title || "";
+      if (c.section && c.section !== where) where += " · " + c.section;
+      const eff = c.effective_date ? ` · effective ${c.effective_date}` : "";
+      lines.push(`[${c.label}] (tier ${c.tier} ${c.tier_label || ""}) ${where}${eff}`);
+      lines.push("    " + (c.source_url || ""));
+    });
+  }
+  lines.push("", `Generated ${new Date().toISOString().slice(0, 10)} by TraceCDS. ` +
+    "Research use only; verify against the primary source.");
+  return lines.join("\n");
+}
+
+async function copyAnswer(data, btn) {
+  const text = answerToText(data);
+  try {
+    await navigator.clipboard.writeText(text);
+    flash(btn, "Copied ✓");
+  } catch (e) {
+    // clipboard API unavailable (http / permissions) — fall back to a selectable prompt
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      flash(btn, "Copied ✓");
+    } catch (e2) {
+      flash(btn, "Copy failed");
+    }
+  }
+}
+
+async function downloadExport(data, fmt, btn) {
+  const label = btn ? btn.textContent : "";
+  if (btn) btn.textContent = "…";
+  try {
+    const res = await fetch("api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data, format: fmt }),
+    });
+    if (!res.ok) throw new Error("export failed");
+    const blob = await res.blob();
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = /filename="?([^"]+)"?/.exec(cd);
+    const name = m ? m[1] : `tracecds.${fmt}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (e) {
+    alert("Sorry — that export could not be generated.");
+  } finally {
+    if (btn) btn.textContent = label;
+  }
+}
+
+function flash(btn, msg) {
+  if (!btn) return;
+  const prev = btn.textContent;
+  btn.textContent = msg;
+  btn.disabled = true;
+  setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1400);
 }
 
 // -------------------------------------------------------------- ui bits

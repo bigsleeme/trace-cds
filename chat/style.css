@@ -173,6 +173,20 @@ a:hover{text-decoration:underline}
 .uv-block ul,.conflict-block ul{margin:0;padding-left:18px}
 .uv-block li,.conflict-block li{font-size:.86rem;line-height:1.55;color:var(--ink-dim);margin:5px 0}
 .uv-src{color:var(--muted);font-size:.8rem;white-space:nowrap}
+/* Per-answer actions: copy-with-citations + export menu */
+.answer-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;
+  border-top:1px solid var(--border-soft);padding-top:12px}
+.act-btn{background:var(--raised);border:1px solid var(--border);color:var(--ink-dim);
+  font:inherit;font-size:.8rem;padding:5px 12px;border-radius:999px;cursor:pointer}
+.act-btn:hover{background:var(--hover);color:var(--ink)}
+.act-btn:disabled{cursor:default;opacity:.8}
+.export-wrap{position:relative}
+.export-menu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:20;min-width:170px;
+  background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:5px;
+  box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.export-item{display:block;width:100%;text-align:left;background:none;border:none;
+  color:var(--ink-dim);font:inherit;font-size:.82rem;padding:7px 10px;border-radius:7px;cursor:pointer}
+.export-item:hover{background:var(--hover);color:var(--ink)}
 .src-block{border-top:1px solid var(--border-soft);margin-top:18px;padding-top:13px}
 .src-block h4{margin:0 0 9px;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .src-item{font-size:.86rem;margin:8px 0;line-height:1.55;color:var(--ink-dim)}
