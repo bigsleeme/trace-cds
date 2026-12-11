@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from fastapi import Depends, FastAPI, Header, HTTPException  # noqa: E402
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
@@ -41,6 +41,7 @@ from tracecds.trust import tier_meta  # noqa: E402
 from tracecds.web import WebSearcher  # noqa: E402
 from tracecds.clinical import ClinicalEvidence  # noqa: E402
 from tracecds.export import ExportUnavailable, FORMATS, export_filename, render_export  # noqa: E402
+from tracecds.documents import DocumentError, MAX_BYTES, extract_passages  # noqa: E402
 
 HERE = Path(__file__).parent
 CHAT_DIR = HERE / "chat"
@@ -197,15 +198,20 @@ def answer_html(ans: Answer) -> str:
             p = c.passage
             date_txt = (f' · <span class="muted">effective {html.escape(p.effective_date)}</span>'
                         if p.effective_date else "")
-            where = "DailyMed ↗" if p.drug else f"{html.escape(p.publisher)} ↗"
             whereline = p.source_title if p.section == p.source_title else p.source_title + " · " + p.section
             meta = tier_meta(p.tier)
+            if p.source_url:
+                where = "DailyMed ↗" if p.drug else f"{html.escape(p.publisher)} ↗"
+                link = (f' · <a href="{html.escape(p.source_url)}" target="_blank" '
+                        f'rel="noopener">{where}</a>')
+            else:
+                # uploaded document: no public link -- name the page instead
+                link = f' · <span class="muted">{html.escape(p.publisher)}</span>'
             src.append(
                 f'<div class="src-item" id="src-{c.label}"><b>{c.label}</b> '
                 f'<span class="tier tier-{int(p.tier)}" title="Tier {int(p.tier)}: '
                 f'{html.escape(meta["description"])}">{html.escape(meta["short"])}</span> '
-                f'{html.escape(whereline)}{date_txt} · '
-                f'<a href="{html.escape(p.source_url)}" target="_blank" rel="noopener">{where}</a></div>')
+                f'{html.escape(whereline)}{date_txt}{link}</div>')
         src.append("</div>")
         body.append("".join(src))
 
@@ -546,6 +552,7 @@ class AskRequest(BaseModel):
     source_mode: str = DEFAULT_SOURCE_MODE
     history: list[str] = []
     turns: list[dict] = []
+    upload_id: str | None = None
 
 
 @app.get("/api/config", include_in_schema=False)
@@ -556,6 +563,7 @@ def config() -> JSONResponse:
         "source_modes": SOURCE_CHOICES, "default_source_mode": DEFAULT_SOURCE_MODE,
         "web_available": WEB_AVAILABLE, "llm_available": LLM_AVAILABLE,
         "export_formats": EXPORT_FORMATS,
+        "upload_available": DOC_UPLOAD_ENABLED,
         "drugs": DRUG_LIST, "examples": EXAMPLES,
     })
 
@@ -568,7 +576,14 @@ def web_ask(req: AskRequest) -> JSONResponse:
     prior_qs = prior_user_questions(req.turns, req.history)
     query = standalone_query(question, prior_qs)
     context = conversation_context(req.turns)
-    ans = run_query(req.answer_mode, query, req.source_mode, context)
+    if req.upload_id:
+        ans = document_answer(req.upload_id, req.answer_mode, query, context)
+        if ans is None:
+            return JSONResponse({"html": '<p class="muted">That uploaded document is no longer '
+                                 'available (it may have expired). Please upload it again.</p>',
+                                 "text": "", "status": "abstained"})
+    else:
+        ans = run_query(req.answer_mode, query, req.source_mode, context)
     return JSONResponse({"html": answer_html(ans), "text": answer_text(ans),
                          "status": ans.status, "data": ans.to_dict()})
 
@@ -595,6 +610,68 @@ def web_export(req: ExportRequest) -> Response:
     if not isinstance(req.data, dict) or req.data.get("status") != "answered":
         raise HTTPException(400, "Only answered responses can be exported.")
     return _export_response(req.data, req.format)
+
+
+# ----- document upload: per-process, ephemeral store of uploaded files -----
+# Files are kept only in memory, evicted by age (TTL) and count, and never written
+# to disk or persisted. "Private to the user, deleted after the session" (plan Phase 6).
+import time  # noqa: E402
+
+UPLOADS: dict[str, dict] = {}          # upload_id -> {passages, name, pages, created}
+UPLOAD_TTL_SECONDS = 2 * 60 * 60       # 2 hours
+MAX_UPLOADS = 30                       # across the whole process; oldest evicted
+DOC_UPLOAD_ENABLED = os.getenv("TRACECDS_DISABLE_UPLOAD", "") not in ("1", "true", "yes")
+
+
+def _evict_uploads() -> None:
+    now = time.time()
+    stale = [k for k, v in UPLOADS.items() if now - v["created"] > UPLOAD_TTL_SECONDS]
+    for k in stale:
+        UPLOADS.pop(k, None)
+    if len(UPLOADS) > MAX_UPLOADS:
+        for k in sorted(UPLOADS, key=lambda k: UPLOADS[k]["created"])[: len(UPLOADS) - MAX_UPLOADS]:
+            UPLOADS.pop(k, None)
+
+
+@app.post("/api/upload", include_in_schema=False)
+async def web_upload(file: UploadFile = File(...)) -> JSONResponse:
+    if not DOC_UPLOAD_ENABLED:
+        raise HTTPException(503, "Document upload is disabled on this deployment.")
+    data = await file.read()
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, f"File is too large (limit {MAX_BYTES // (1024 * 1024)} MB).")
+    doc_id = "doc_" + os.urandom(6).hex()
+    try:
+        passages = extract_passages(file.filename or "document", data, doc_id)
+    except DocumentError as exc:
+        raise HTTPException(400, str(exc))
+    _evict_uploads()
+    pages = len({p.page for p in passages if p.page}) or len(passages)
+    UPLOADS[doc_id] = {"passages": passages, "name": file.filename or "document",
+                       "pages": pages, "created": time.time()}
+    return JSONResponse({
+        "upload_id": doc_id,
+        "name": file.filename or "document",
+        "pages": pages,
+        "chunks": len(passages),
+        "warning": ("Do not upload documents containing patient identifiers (names, MRNs, dates "
+                    "of birth). This file stays in memory only and is discarded after a while; it "
+                    "is not an authoritative source — answers from it are not clinically verified."),
+    })
+
+
+def document_answer(upload_id: str, answer_mode: str, question: str, context: str = ""):
+    doc = UPLOADS.get(upload_id)
+    if not doc:
+        return None
+    generator = SYSTEMS.get(answer_mode, EXTRACTIVE).generator
+    passages = doc["passages"]
+    system = TraceCDS(passages, generator=generator, retriever=BM25Retriever(passages),
+                      web=None, clinical=None, k=min(8, max(4, len(passages))))
+    ans = system.ask(question[:500], mode="document", context=context)
+    if ans.status == "answered":
+        ans.limitations.append(f"Source: your uploaded document “{doc['name']}”.")
+    return ans
 
 
 # ----- public v1 developer API (key required) -----

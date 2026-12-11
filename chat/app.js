@@ -8,6 +8,11 @@ const inputEl = $("input");
 const sendBtn = $("send");
 const historyEl = $("history");
 const clearHistBtn = $("clear-hist");
+const attachBtn = $("attach");
+const fileInput = $("file-input");
+const uploadChip = $("upload-chip");
+const uploadNameEl = $("upload-name");
+const uploadRemoveBtn = $("upload-remove");
 
 const STORE_KEY = "tracecds.history.v1";
 const MAX_CONVERSATIONS = 40;
@@ -22,6 +27,8 @@ const state = {
   activeId: null,
   busy: false,
   exportFormats: [],
+  upload: null,          // {upload_id, name} when a document is attached
+  uploadWarned: false,   // show the patient-identifier warning only once
 };
 
 // Friendly labels for the export menu, in display order.
@@ -182,6 +189,7 @@ async function boot() {
   state.answerMode = cfg.default_answer_mode;
   state.sourceMode = cfg.default_source_mode;
   state.exportFormats = Array.isArray(cfg.export_formats) ? cfg.export_formats : [];
+  if (cfg.upload_available && attachBtn) attachBtn.hidden = false;
 
   $("ver").textContent = cfg.version ? "v" + cfg.version : "";
   $("home-link").href = cfg.home_url || "https://tracecds.com";
@@ -265,6 +273,7 @@ async function submit(text) {
         source_mode: state.sourceMode,
         history: priorHistory,
         turns: priorTurns,
+        upload_id: state.upload ? state.upload.upload_id : null,
       }),
     });
     data = await res.json();
@@ -489,6 +498,50 @@ function flash(btn, msg) {
   setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1400);
 }
 
+// -------------------------------------------------------------- document upload
+function addSystemNote(htmlStr) {
+  const body = botRow();
+  body.innerHTML = `<div class="sys-note">${htmlStr}</div>`;
+  scrollToBottom();
+}
+
+async function handleFile(file) {
+  if (!file || state.busy) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  setUploadChip(file.name, true); // show "uploading…" state
+  try {
+    const res = await fetch("api/upload", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "upload failed");
+    state.upload = { upload_id: data.upload_id, name: data.name };
+    setUploadChip(`${data.name} · ${data.pages} pp.`, false);
+    if (!state.uploadWarned && data.warning) {
+      state.uploadWarned = true;
+      addSystemNote("⚠ " + escapeHtml(data.warning));
+    }
+    app.classList.remove("empty");
+  } catch (e) {
+    state.upload = null;
+    if (uploadChip) uploadChip.hidden = true;
+    addSystemNote("Sorry — that file could not be read. " + escapeHtml(e.message || ""));
+  } finally {
+    if (fileInput) fileInput.value = "";
+  }
+}
+
+function setUploadChip(label, busy) {
+  if (!uploadChip || !uploadNameEl) return;
+  uploadNameEl.textContent = busy ? label + " — uploading…" : label;
+  uploadChip.hidden = false;
+  uploadChip.classList.toggle("busy", !!busy);
+}
+
+function clearUpload() {
+  state.upload = null;
+  if (uploadChip) uploadChip.hidden = true;
+}
+
 // -------------------------------------------------------------- ui bits
 function setBusy(b) {
   state.busy = b;
@@ -533,6 +586,12 @@ inputEl.addEventListener("keydown", (e) => {
 });
 $("new-chat").addEventListener("click", startNewConversation);
 if (clearHistBtn) clearHistBtn.addEventListener("click", clearAllHistory);
+if (attachBtn) attachBtn.addEventListener("click", () => { if (fileInput) fileInput.click(); });
+if (fileInput) fileInput.addEventListener("change", (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (f) handleFile(f);
+});
+if (uploadRemoveBtn) uploadRemoveBtn.addEventListener("click", clearUpload);
 $("toggle").addEventListener("click", () => app.classList.toggle("collapsed"));
 $("scrim").addEventListener("click", () => app.classList.add("collapsed"));
 

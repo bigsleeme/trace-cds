@@ -18,6 +18,8 @@
   --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
 }
 *{box-sizing:border-box}
+/* author display rules (flex/inline-flex) otherwise beat the UA [hidden] rule */
+[hidden]{display:none!important}
 html,body{height:100%;overscroll-behavior:none}
 body{
   margin:0;background:var(--bg);color:var(--ink);
@@ -197,6 +199,20 @@ a:hover{text-decoration:underline}
   border-radius:10px;padding:12px}
 .mermaid{font-size:.85rem}
 .diagram-fallback{margin-top:8px;font-size:.82rem}
+/* Document upload: attach button, chip above the composer, system note */
+.attach{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid var(--border);
+  background:var(--raised);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.attach:hover{color:var(--ink);background:var(--hover)}
+.attach svg{width:18px;height:18px}
+.upload-chip{display:inline-flex;align-items:center;gap:8px;max-width:var(--col);margin:0 auto 8px;
+  background:var(--raised);border:1px solid var(--border);border-radius:999px;padding:5px 10px 5px 12px;
+  font-size:.82rem;color:var(--ink-dim)}
+.upload-chip.busy{opacity:.7}
+.uc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:360px}
+.uc-remove{background:none;border:none;color:var(--muted);font-size:1.1rem;line-height:1;cursor:pointer;padding:0 2px}
+.uc-remove:hover{color:var(--ink)}
+.sys-note{background:rgba(224,173,76,.1);border:1px solid rgba(224,173,76,.3);border-radius:10px;
+  padding:10px 14px;font-size:.84rem;line-height:1.5;color:var(--ink-dim)}
 .src-block{border-top:1px solid var(--border-soft);margin-top:18px;padding-top:13px}
 .src-block h4{margin:0 0 9px;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .src-item{font-size:.86rem;margin:8px 0;line-height:1.55;color:var(--ink-dim)}

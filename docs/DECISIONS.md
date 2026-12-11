@@ -209,3 +209,45 @@ rejected, empty cases, label sanitization, pipeline populates diagram. **54 pass
 Verified live: isotretinoin/metformin answers render the flowchart in-panel; no console errors.
 
 **Next:** Increment 6 — document upload (plan Phase 6).
+
+### 2026-12-11 — Increment 6: document upload (ask-your-document) ✅ DONE
+Upload a PDF/DOCX/TXT and ask questions against it. Two adaptations to our reality:
+- **No Qdrant** (Q2): the uploaded file's page-tagged chunks go into a per-request BM25 retriever
+  (same engine as everywhere else), not a vector collection.
+- **A user's document is NOT an authoritative source.** Its passages are tagged tier 5 / trust
+  "unverified", publisher "your uploaded document (page N)". The pipeline still verifies every
+  statement is actually present in the file (its grounding guarantee), but makes no authority
+  claim: the answer carries a clear "not clinically verified — confirm against FDA labeling"
+  limitation and the verdict surfaces the claims as unverified.
+
+New `src/tracecds/documents.py`:
+- `extract_passages(filename, bytes, doc_id)` → page-tagged Passages. PDF via **pypdf** (MIT,
+  pure-Python — chose it over pdfminer.six, which pulls in Rust-built `cryptography`, and over
+  PyMuPDF, which is AGPL). DOCX via python-docx (paragraphs + tables). TXT/MD via stdlib.
+- Limits: 10 MB, allowed extensions only, 400 chunks max, overlapping ~1.1k-char chunks on
+  sentence/paragraph boundaries. Encrypted PDF / scanned-only PDF → clear `DocumentError`.
+- **OCR deferred** (Tesseract needs a system binary).
+
+Wiring:
+- `pipeline.ask(mode="document")` / `_ask_document` — retrieves from the doc and answers with the
+  non-authoritative source_note.
+- `app.py`: `POST /api/upload` (multipart) → ephemeral **in-memory** store (TTL 2 h, max 30 docs,
+  evicted by age+count; never written to disk — "private, deleted after session"). Returns a
+  patient-identifier warning. `/api/ask` accepts `upload_id`. `/api/config` advertises
+  `upload_available` (`TRACECDS_DISABLE_UPLOAD=1` to turn off). Sources with no URL (uploads)
+  render the page label instead of a broken link.
+- Chat UI: paperclip attach button, upload chip, one-time patient-identifier warning as a system
+  note, `upload_id` threaded into asks. `app.js?v=7`, `style.css?v=13`.
+- **Bug fixed along the way:** author `display:flex/inline-flex` rules beat the UA `[hidden]`
+  rule, so a `hidden` chip/attach button still showed. Added a global `[hidden]{display:none!important}`.
+
+**Deferred (documented):** fact-check mode (extract each drug claim, mark supported/contradicted
+against labels — needs claim extraction we can't yet verify cheaply) and translate (Phase 6.4-6.5).
+
+Tests: `tests/test_documents.py` (7) — txt/docx extraction + tier-5 tagging, unsupported/empty/
+no-text rejection, pipeline document mode answers+flags+abstains. **61 passed, 3 skipped.**
+Verified live: upload a .txt, ask against it → grounded answer cited to the doc, flagged
+non-authoritative; attach button renders; empty chip bug fixed; no console errors. Added deps:
+`pypdf` (requirements.txt), `TRACECDS_DISABLE_UPLOAD` (.env.example).
+
+**Next:** Increment 7 — Phase 7 "more features" triage, then Phase 8 eval.

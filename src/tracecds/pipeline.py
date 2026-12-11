@@ -54,6 +54,8 @@ class TraceCDS:
         if mode == "clinical":
             drugs = self.retriever.mentioned_drugs(question)
             return self._ask_clinical(question, decision, drugs, context)
+        if mode == "document":
+            return self._ask_document(question, decision, context)
         ans = self._ask_labels(question, decision, context)
         if mode == "auto" and ans.status == "abstained" and self.web is not None:
             web_ans = self._ask_web(question, decision, context)
@@ -200,6 +202,18 @@ class TraceCDS:
         note = ("This answer draws on peer-reviewed literature and trial registries (PubMed, "
                 "ClinicalTrials.gov) and/or RxNorm, not FDA drug labeling; a registered trial is "
                 "not by itself evidence of efficacy. Verify against the primary source.")
+        return self._answer(question, hits, decision, web=True, context=context, source_note=note)
+
+    def _ask_document(self, question: str, decision, context: str = "") -> Answer:
+        """Answer from the user's uploaded document (this instance's retriever holds
+        its page-tagged passages). The pipeline still verifies every statement is
+        actually present in the document; it just makes no authority claim about it."""
+        hits = [(p, s) for p, s in self.retriever.search(question, k=self.k) if s > 0]
+        if not hits:
+            return self._abstain(question, "Your uploaded document doesn't appear to address this question.")
+        note = ("This answer is grounded in your uploaded document, which is not an authoritative "
+                "source. Each statement is checked to be present in the document, but is not "
+                "verified for clinical correctness -- confirm against FDA labeling or primary literature.")
         return self._answer(question, hits, decision, web=True, context=context, source_note=note)
 
     # ------------------------------------------------------------------ answer

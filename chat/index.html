@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div class="app empty" id="app">
@@ -90,7 +90,16 @@
     </div>
 
     <div class="composer-area">
+      <div class="upload-chip" id="upload-chip" hidden>
+        <span class="uc-icon">📄</span><span class="uc-name" id="upload-name"></span>
+        <button type="button" class="uc-remove" id="upload-remove" aria-label="Remove document">×</button>
+      </div>
       <form class="composer" id="composer">
+        <button class="attach" id="attach" type="button" hidden aria-label="Attach a document"
+                title="Attach a document (PDF, DOCX, TXT)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a5 5 0 0 1-7.07-7.07l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <input type="file" id="file-input" accept=".pdf,.docx,.txt,.md" hidden>
         <textarea id="input" rows="1" placeholder="Ask TraceCDS" autocomplete="off"></textarea>
         <button class="send" id="send" type="submit" disabled aria-label="Send">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -100,6 +109,6 @@
     </div>
   </main>
 </div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
